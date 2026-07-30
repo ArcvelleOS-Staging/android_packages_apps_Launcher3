@@ -1296,6 +1296,11 @@ public abstract class AbsSwipeUpHandler<
     }
 
     private void endRunningWindowAnim(boolean cancel) {
+        if (mParallelRunningAnim != null) {
+            // Unlike the window animation below, the parallel animation won't have anything to
+            // take up the work if it's canceled, so just end it instead.
+            mParallelRunningAnim.end();
+        }
         if (mRunningWindowAnim != null) {
             if (cancel) {
                 for (RunningWindowAnim r : mRunningWindowAnim) {
@@ -1310,11 +1315,6 @@ public abstract class AbsSwipeUpHandler<
                     }
                 }
             }
-        }
-        if (mParallelRunningAnim != null) {
-            // Unlike the above animation, the parallel animation won't have anything to take up
-            // the work if it's canceled, so just end it instead.
-            mParallelRunningAnim.end();
         }
     }
 
