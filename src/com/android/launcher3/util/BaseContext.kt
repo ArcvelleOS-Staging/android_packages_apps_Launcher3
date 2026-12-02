@@ -28,9 +28,11 @@ import androidx.lifecycle.Lifecycle.State.DESTROYED
 import androidx.lifecycle.Lifecycle.State.RESUMED
 import androidx.lifecycle.Lifecycle.State.STARTED
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.findViewTreeSavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.android.launcher3.DeviceProfile.OnDeviceProfileChangeListener
 import com.android.launcher3.Utilities
@@ -96,8 +98,19 @@ constructor(
             object : OnAttachStateChangeListener {
 
                 override fun onViewAttachedToWindow(view: View) {
-                    view.rootView.setViewTreeLifecycleOwner(this@BaseContext)
-                    view.rootView.setViewTreeSavedStateRegistryOwner(this@BaseContext)
+                    val root = view.rootView
+                    root.setViewTreeLifecycleOwner(this@BaseContext)
+                    root.setViewTreeSavedStateRegistryOwner(this@BaseContext)
+                    val ownerRoot = java.lang.ref.WeakReference(root)
+                    finishActions.add {
+                        val attachedRoot = ownerRoot.get() ?: return@add
+                        if (attachedRoot.findViewTreeLifecycleOwner() === this@BaseContext) {
+                            attachedRoot.setViewTreeLifecycleOwner(null)
+                        }
+                        if (attachedRoot.findViewTreeSavedStateRegistryOwner() === this@BaseContext) {
+                            attachedRoot.setViewTreeSavedStateRegistryOwner(null)
+                        }
+                    }
                     lifecycleRegistryWrapper.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
                     updateState()
 

@@ -1819,25 +1819,63 @@ public abstract class AbsSwipeUpHandler<
             RemoteAnimationTarget runningTaskTarget,
             @Nullable TaskView targetTaskView);
 
-    private final TaskStackChangeListener mActivityRestartListener = new TaskStackChangeListener() {
+    private final ActivityRestartAttemptListener mActivityRestartListener =
+            new ActivityRestartAttemptListener(this);
+
+    @UiThread
+    private void onActivityRestartAttempt(ActivityManager.RunningTaskInfo task) {
+        boolean taskRunningAndNotHome = Arrays.stream(mGestureState
+                        .getRunningTaskIds(true /*getMultipleTasks*/))
+                .anyMatch(taskId -> task.taskId == taskId
+                        && task.configuration.windowConfiguration.getActivityType()
+                        != ACTIVITY_TYPE_HOME);
+        if (taskRunningAndNotHome) {
+            // Since this is an edge case, just cancel and relaunch with default activity
+            // options (since we don't know if there's an associated app icon to launch from)
+            endRunningWindowAnim(true /* cancel */);
+            mActivityRestartListener.unregister();
+            ActivityManagerWrapper.getInstance().startActivityFromRecents(task.taskId, null);
+        }
+    }
+
+    private static final class ActivityRestartAttemptListener implements TaskStackChangeListener {
+
+        private final java.lang.ref.WeakReference<AbsSwipeUpHandler<?, ?, ?>> mHandlerRef;
+
+        ActivityRestartAttemptListener(AbsSwipeUpHandler<?, ?, ?> handler) {
+            mHandlerRef = new java.lang.ref.WeakReference<>(handler);
+        }
+
         @Override
-        public void onActivityRestartAttempt(ActivityManager.RunningTaskInfo task,
-                boolean homeTaskVisible, boolean clearedTask, boolean wasVisible) {
-            boolean taskRunningAndNotHome = Arrays.stream(mGestureState
-                            .getRunningTaskIds(true /*getMultipleTasks*/))
-                    .anyMatch(taskId -> task.taskId == taskId
-                            && task.configuration.windowConfiguration.getActivityType()
-                            != ACTIVITY_TYPE_HOME);
-            if (taskRunningAndNotHome) {
-                // Since this is an edge case, just cancel and relaunch with default activity
-                // options (since we don't know if there's an associated app icon to launch from)
-                endRunningWindowAnim(true /* cancel */);
-                TaskStackChangeListeners.getInstance().unregisterTaskStackListener(
-                        mActivityRestartListener);
-                ActivityManagerWrapper.getInstance().startActivityFromRecents(task.taskId, null);
+        @UiThread
+        public void onActivityRestartAttempt(
+                ActivityManager.RunningTaskInfo task,
+                boolean homeTaskVisible,
+                boolean clearedTask,
+                boolean wasVisible) {
+            final AbsSwipeUpHandler<?, ?, ?> handler = mHandlerRef.get();
+            if (handler == null) {
+                unregister();
+                return;
+            }
+
+            if (task != null) {
+                handler.onActivityRestartAttempt(task);
             }
         }
-    };
+
+        @UiThread
+        void register() {
+            if (mHandlerRef.get() != null) {
+                TaskStackChangeListeners.getInstance().registerTaskStackListener(this);
+            }
+        }
+
+        @UiThread
+        void unregister() {
+            TaskStackChangeListeners.getInstance().unregisterTaskStackListener(this);
+        }
+    }
 
     @UiThread
     private void animateToProgressInternal(float start, float end, long duration,
@@ -1853,8 +1891,7 @@ public abstract class AbsSwipeUpHandler<
                 DragView.removeAllViews(mContainer);
             }
 
-            TaskStackChangeListeners.getInstance().registerTaskStackListener(
-                    mActivityRestartListener);
+            mActivityRestartListener.register();
 
             mParallelRunningAnim = mContainerInterface.getParallelAnimationToGestureEndTarget(
                     mGestureState.getEndTarget(), duration,
@@ -2556,8 +2593,7 @@ public abstract class AbsSwipeUpHandler<
         // Cleanup when switching handlers
         mInputConsumerProxy.unregisterOnTouchDownCallback();
         mContextInitListener.unregister("AbsSwipeUpHandler.cancelCurrentAnimation");
-        TaskStackChangeListeners.getInstance().unregisterTaskStackListener(
-                mActivityRestartListener);
+        mActivityRestartListener.unregister();
         mTaskSnapshotCache.clear();
     }
 
@@ -2575,8 +2611,7 @@ public abstract class AbsSwipeUpHandler<
         }
 
         mContextInitListener.unregister("AbsSwipeUpHandler.invalidateHandler");
-        TaskStackChangeListeners.getInstance().unregisterTaskStackListener(
-                mActivityRestartListener);
+        mActivityRestartListener.unregister();
         mTaskSnapshotCache.clear();
 
         updateDeferStateForFlag(HANDLER_VALID, false);
