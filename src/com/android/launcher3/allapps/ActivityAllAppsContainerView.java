@@ -661,6 +661,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 workRecyclerView,
                 mActivityContext.getActivityComponent().getSharedAppsPool());
         setupHeader();
+        if (mUsingTabs && mViewPager != null) {
+            // Each page binds the shared scroller. Restore the page the pager will display.
+            onActivePageChanged(mViewPager.getNextPage());
+        }
 
         if (isSearchBarFloating()) {
             // Keep the scroller above the search bar.
