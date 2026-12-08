@@ -15,10 +15,13 @@ import android.content.ContentUris;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.ContentObserver;
 import android.database.Cursor;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Icon;
 import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCharacteristics;
@@ -35,6 +38,7 @@ import android.text.format.DateUtils;
 import android.util.Log;
 import android.widget.Toast;
 
+import com.android.internal.util.lunaris.OmniJawsClient;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
 
@@ -81,6 +85,26 @@ final class SmartspaceController {
     private boolean mTorchRegistered;
     private String mWeatherText;
     private int mWeatherBmpGen;
+    private OmniJawsClient mOmniJaws;
+    private final OmniJawsClient.OmniJawsObserver mOmniJawsObserver =
+            new OmniJawsClient.OmniJawsObserver() {
+                @Override
+                public void weatherUpdated() {
+                    updateOmniJawsWeather();
+                }
+
+                @Override
+                public void weatherError(int errorReason) {
+                    mLocal.remove(SmartspaceEvent.WEATHER);
+                    publish();
+                }
+            };
+    private final SharedPreferences.OnSharedPreferenceChangeListener mPreferenceListener =
+            (prefs, key) -> {
+                if (LauncherPrefs.SMARTSPACE_WEATHER_PROVIDER.getSharedPrefKey().equals(key)) {
+                    startWeatherProvider();
+                }
+            };
     private boolean mActive;
     private boolean mReceiverRegistered;
     private boolean mObserverRegistered;
@@ -150,6 +174,8 @@ final class SmartspaceController {
             filter.addAction(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED);
             mContext.registerReceiver(mReceiver, filter, Context.RECEIVER_EXPORTED);
             mReceiverRegistered = true;
+            LauncherPrefs.getPrefs(mContext)
+                    .registerOnSharedPreferenceChangeListener(mPreferenceListener);
 
             connectSession();
 
@@ -193,9 +219,7 @@ final class SmartspaceController {
                 });
                 mMusic.start();
             }
-            if (SmartspaceEvent.WEATHER.isEnabled(mContext)) {
-                startSeraphixWeather();
-            }
+            startWeatherProvider();
             updateAlarm();
             updateFlashlight();
             publish();
@@ -208,6 +232,8 @@ final class SmartspaceController {
             mHandler.removeCallbacksAndMessages(null);
             if (mReceiverRegistered) mContext.unregisterReceiver(mReceiver);
             mReceiverRegistered = false;
+            LauncherPrefs.getPrefs(mContext)
+                    .unregisterOnSharedPreferenceChangeListener(mPreferenceListener);
             if (mObserverRegistered) mContext.getContentResolver().unregisterContentObserver(mCalendarObserver);
             mObserverRegistered = false;
             if (mTorchRegistered && mCameraManager != null) {
@@ -225,6 +251,7 @@ final class SmartspaceController {
             mClockCards = List.of();
             if (mMusic != null) mMusic.stop();
             mMusic = null;
+            stopOmniJawsWeather();
             stopSeraphixWeather();
             disconnectSession();
             mTargets.clear();
@@ -232,7 +259,92 @@ final class SmartspaceController {
         }
     }
 
-    private void startSeraphixWeather() {
+    private void startWeatherProvider() {
+        if (!SmartspaceEvent.WEATHER.isEnabled(mContext)) return;
+        stopOmniJawsWeather();
+        stopSeraphixWeather();
+        mLocal.remove(SmartspaceEvent.WEATHER);
+        publish();
+        String provider = LauncherPrefs.SMARTSPACE_WEATHER_PROVIDER.get(mContext);
+        if ("seraphix".equals(provider)) {
+            startSeraphixWeather();
+        } else if ("omnijaws".equals(provider)) {
+            if (!startOmniJawsWeather()) startSeraphixWeather();
+        } else {
+            // auto: prefer Google Smartspace, fall back to OmniJaws
+            if (!startSeraphixWeather()) startOmniJawsWeather();
+        }
+    }
+
+    private boolean startOmniJawsWeather() {
+        try {
+            OmniJawsClient client = OmniJawsClient.get();
+            if (!client.isOmniJawsEnabled(mContext)) return false;
+            mOmniJaws = client;
+            client.addObserver(mContext, mOmniJawsObserver);
+            UI_HELPER_EXECUTOR.execute(() -> {
+                client.queryWeather(mContext);
+                MAIN_EXECUTOR.execute(() -> {
+                    if (mOmniJaws == client) updateOmniJawsWeather();
+                });
+            });
+            return true;
+        } catch (Throwable t) {
+            Log.w(TAG, "OmniJaws weather unavailable", t);
+            stopOmniJawsWeather();
+            return false;
+        }
+    }
+
+    private void stopOmniJawsWeather() {
+        if (mOmniJaws != null) {
+            try {
+                mOmniJaws.removeObserver(mContext, mOmniJawsObserver);
+            } catch (Throwable ignored) { }
+        }
+        mOmniJaws = null;
+    }
+
+    private void updateOmniJawsWeather() {
+        if (!mActive || mOmniJaws == null) return;
+        OmniJawsClient.WeatherInfo info = mOmniJaws.getWeatherInfo();
+        if (info == null) return;
+        StringBuilder text = new StringBuilder();
+        if (!TextUtils.isEmpty(info.city)) text.append(info.city).append(' ');
+        if (info.temp != null) text.append(info.temp);
+        if (!TextUtils.isEmpty(info.tempUnits)) text.append(info.tempUnits);
+        if (!TextUtils.isEmpty(info.condition)) text.append(" • ").append(info.condition);
+        Icon icon = drawableToIcon(
+                mOmniJaws.getWeatherConditionImage(mContext, info.conditionCode));
+        mLocal.put(SmartspaceEvent.WEATHER,
+                new SmartspaceCard("omnijaws_weather", SmartspaceEvent.WEATHER,
+                        text.toString(), info.condition, icon, v -> openOmniJawsWeather(),
+                        System.currentTimeMillis() + DateUtils.HOUR_IN_MILLIS));
+        publish();
+    }
+
+    private void openOmniJawsWeather() {
+        try {
+            Intent intent = OmniJawsClient.get().getWeatherActivityIntent(mContext);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            mContext.startActivity(intent);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Cannot open OmniJaws", e);
+        }
+    }
+
+    private static Icon drawableToIcon(Drawable drawable) {
+        if (drawable == null) return null;
+        int width = drawable.getIntrinsicWidth() > 0 ? drawable.getIntrinsicWidth() : 64;
+        int height = drawable.getIntrinsicHeight() > 0 ? drawable.getIntrinsicHeight() : 64;
+        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        drawable.setBounds(0, 0, width, height);
+        drawable.draw(canvas);
+        return Icon.createWithBitmap(bitmap);
+    }
+
+    private boolean startSeraphixWeather() {
         try {
             if (mSeraphix == null) {
                 mSeraphix = new SeraphixDataProvider(
@@ -262,12 +374,14 @@ final class SmartspaceController {
             mSeraphix.bind(id -> LauncherPrefs.get(mContext).put(LauncherPrefs.SERAPHIX_HOLDER_ID, id));
             if (!mSeraphix.isBound()) {
                 stopSeraphixWeather();
-            } else {
-                mSeraphix.resumeListening();
+                return false;
             }
+            mSeraphix.resumeListening();
+            return true;
         } catch (Throwable t) {
             Log.w(TAG, "Seraphix weather bind unavailable", t);
             stopSeraphixWeather();
+            return false;
         }
     }
 

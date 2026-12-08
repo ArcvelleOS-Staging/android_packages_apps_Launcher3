@@ -4,6 +4,10 @@
     <string name="smartspace_events_summary">Choose which cards appear. Weather uses the Google Weather service, and supported local cards also appear when no system Smartspace service is active.</string>
     <string name="smartspace_events_disabled_summary">Turn on At a Glance to choose its cards</string>
     <string name="smartspace_weather">Weather</string>
+    <string name="smartspace_weather_provider_title">Weather provider</string>
+    <string name="smartspace_weather_provider_auto">Auto</string>
+    <string name="smartspace_weather_provider_seraphix">Google Smartspace</string>
+    <string name="smartspace_weather_provider_omnijaws">OmniJaws</string>
     <string name="smartspace_calendar">Calendar</string>
     <string name="smartspace_music">Music</string>
     <string name="smartspace_alarms">Alarms</string>
