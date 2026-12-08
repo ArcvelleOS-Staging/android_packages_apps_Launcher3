@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="smartspace_weather_provider_entries">
+        <item>@string/smartspace_weather_provider_auto</item>
+        <item>@string/smartspace_weather_provider_seraphix</item>
+        <item>@string/smartspace_weather_provider_omnijaws</item>
+    </string-array>
+    <string-array name="smartspace_weather_provider_values">
+        <item>auto</item>
+        <item>seraphix</item>
+        <item>omnijaws</item>
+    </string-array>
+</resources>

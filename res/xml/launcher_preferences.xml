@@ -132,6 +132,16 @@
             android:title="@string/smartspace_events_title"
             android:summary="@string/smartspace_events_summary"
             launcher:iconSpaceReserved="false" />
+
+        <ListPreference
+            android:key="pref_smartspace_weather_provider"
+            android:title="@string/smartspace_weather_provider_title"
+            android:entries="@array/smartspace_weather_provider_entries"
+            android:entryValues="@array/smartspace_weather_provider_values"
+            android:defaultValue="auto"
+            android:dependency="pref_show_smartspace"
+            android:persistent="true"
+            launcher:iconSpaceReserved="false" />
     </androidx.preference.PreferenceCategory>
 
     <androidx.preference.PreferenceCategory
