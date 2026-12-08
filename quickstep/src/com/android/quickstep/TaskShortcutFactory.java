@@ -28,6 +28,10 @@ import android.app.ActivityOptions;
 import android.app.IActivityManager;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.os.Handler;
@@ -180,6 +184,9 @@ public interface TaskShortcutFactory {
 
     class FreeformSystemShortcut extends SystemShortcut<RecentsViewContainer> {
         private static final String TAG = "FreeformSystemShortcut";
+        private static final String LMO_PACKAGE = "com.libremobileos.freeform";
+        private static final ComponentName LMO_RECEIVER = new ComponentName(
+                LMO_PACKAGE, LMO_PACKAGE + ".receiver.StartFreeformReceiver");
 
         private Handler mHandler;
 
@@ -211,7 +218,57 @@ public interface TaskShortcutFactory {
             });
         }
 
+        private static boolean isPlatformFreeformAvailable(RecentsViewContainer container) {
+            return Settings.Global.getInt(
+                    container.asContext().getContentResolver(),
+                    Settings.Global.DEVELOPMENT_ENABLE_FREEFORM_WINDOWS_SUPPORT, 0) != 0
+                    && !DesktopModeStatus.canEnterDesktopMode(container.asContext());
+        }
+
+        private static boolean canUseLmo(Context context, Task task) {
+            if (task.key.userId != UserHandle.myUserId() || task.key.id < 0
+                    || task.getTopComponent() == null) {
+                return false;
+            }
+            try {
+                ActivityInfo receiver = context.getPackageManager().getReceiverInfo(LMO_RECEIVER, 0);
+                return receiver.enabled && receiver.exported && receiver.applicationInfo.enabled
+                        && (receiver.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0
+                        && (receiver.permission == null || context.checkSelfPermission(
+                                receiver.permission) == PackageManager.PERMISSION_GRANTED);
+            } catch (PackageManager.NameNotFoundException | SecurityException e) {
+                return false;
+            }
+        }
+
+        private boolean startLmoFreeform() {
+            Context context = mTarget.asContext();
+            Task task = mTaskContainer.getTask();
+            ComponentName component = task.getTopComponent();
+            if (component == null || !canUseLmo(context, task)) {
+                return false;
+            }
+            Intent intent = new Intent("com.libremobileos.freeform.START_FREEFORM")
+                    .setComponent(LMO_RECEIVER)
+                    .putExtra("packageName", component.getPackageName())
+                    .putExtra("activityName", component.getClassName())
+                    .putExtra("userId", task.key.userId)
+                    .putExtra("taskId", task.key.id);
+            try {
+                context.sendBroadcast(intent);
+                mTarget.getStatsLogManager().logger().withItemInfo(mTaskContainer.getItemInfo())
+                        .log(mLauncherEvent);
+                return true;
+            } catch (SecurityException e) {
+                Log.w(TAG, "Cannot start LMOFreeform", e);
+                return false;
+            }
+        }
+
         private void startActivity() {
+            if (startLmoFreeform() || !isPlatformFreeformAvailable(mTarget)) {
+                return;
+            }
             final ActivityOptions options = makeLaunchOptions(mTarget);
             if (options == null) {
                 return;
@@ -401,7 +458,8 @@ public interface TaskShortcutFactory {
             if (!task.isDockable) {
                 return null;
             }
-            if (!isAvailable(container)) {
+            if (!FreeformSystemShortcut.canUseLmo(container.asContext(), task)
+                    && !FreeformSystemShortcut.isPlatformFreeformAvailable(container)) {
                 return null;
             }
 
@@ -409,13 +467,6 @@ public interface TaskShortcutFactory {
                     R.drawable.ic_caption_desktop_button_foreground,
                     R.string.recent_task_option_freeform, container, taskContainer,
                     LAUNCHER_SYSTEM_SHORTCUT_FREE_FORM_TAP));
-        }
-
-        private boolean isAvailable(RecentsViewContainer container) {
-            return Settings.Global.getInt(
-                    container.asContext().getContentResolver(),
-                    Settings.Global.DEVELOPMENT_ENABLE_FREEFORM_WINDOWS_SUPPORT, 0) != 0
-                    && !DesktopModeStatus.canEnterDesktopMode(container.asContext());
         }
     };
 
