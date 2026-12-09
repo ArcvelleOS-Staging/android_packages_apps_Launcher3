@@ -26,11 +26,18 @@ import static com.android.launcher3.views.FloatingIconViewCompanion.setPropertie
 
 import android.animation.Animator;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.AdaptiveIconDrawable;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.DrawableWrapper;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.ShapeDrawable;
 import android.os.CancellationSignal;
 import android.util.AttributeSet;
 import android.util.Log;
@@ -48,6 +55,7 @@ import com.android.launcher3.BubbleTextView;
 import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.InsettableFrameLayout;
 import com.android.launcher3.Launcher;
+import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.dragndrop.DragLayer;
@@ -88,6 +96,7 @@ public class FloatingIconView extends FrameLayout implements
     private final boolean mIsRtl;
 
     private boolean mIsOpening;
+    private boolean mIsCosClose;
     private boolean mAllowParallelAnimation;
     private final Runnable mParallelCleanup = this::fastFinish;
     private RunnableList mDeferredCleanup = new RunnableList();
@@ -399,8 +408,57 @@ public class FloatingIconView extends FrameLayout implements
             mClipIconView.setLayoutParams(clipViewLp);
         }
 
-        setOriginalDrawableBackground(btvIcon);
+        // Keep the temporary icon until the real drawable is ready. Drawing both
+        // layers through a translucent icon darkens the ColorOS closing animation.
+        boolean dropBackground = mIsCosClose && drawable != null
+                && (!(drawable instanceof AdaptiveIconDrawable adaptiveIcon)
+                        || isTranslucentBackground(adaptiveIcon.getBackground()));
+        setOriginalDrawableBackground(dropBackground ? null : btvIcon);
         invalidate();
+    }
+
+    private static boolean isTranslucentBackground(@Nullable Drawable background) {
+        if (background == null || background.getAlpha() < 255) {
+            return true;
+        }
+        if (background instanceof ColorDrawable colorDrawable) {
+            return Color.alpha(colorDrawable.getColor()) < 255;
+        }
+        if (background instanceof ShapeDrawable shapeDrawable) {
+            return shapeDrawable.getPaint().getAlpha() < 255;
+        }
+        if (background instanceof DrawableWrapper wrapper) {
+            return isTranslucentBackground(wrapper.getDrawable());
+        }
+        if (background instanceof GradientDrawable gradientDrawable) {
+            ColorStateList color = gradientDrawable.getColor();
+            if (color != null) {
+                return Color.alpha(color.getDefaultColor()) < 255;
+            }
+            int[] colors = gradientDrawable.getColors();
+            if (colors != null && colors.length > 0) {
+                for (int c : colors) {
+                    if (Color.alpha(c) < 255) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            return true;
+        }
+        if (background instanceof LayerDrawable layerDrawable) {
+            int count = layerDrawable.getNumberOfLayers();
+            if (count == 0) {
+                return true;
+            }
+            for (int i = 0; i < count; i++) {
+                if (!isTranslucentBackground(layerDrawable.getDrawable(i))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return false;
     }
 
     /**
@@ -650,6 +708,7 @@ public class FloatingIconView extends FrameLayout implements
 
         // Init properties before getting the drawable.
         view.mIsOpening = isOpening;
+        view.mIsCosClose = !isOpening && LauncherPrefs.isCosAppAnimationEnabled(launcher);
         view.mOriginalIcon = originalView;
         view.mMatchVisibilityView = visibilitySyncView;
         view.mFadeOutView = fadeOutView;
@@ -794,6 +853,7 @@ public class FloatingIconView extends FrameLayout implements
         mEndRunnable = null;
         mFinalDrawableBounds.setEmpty();
         mIsOpening = false;
+        mIsCosClose = false;
         mPositionOut = null;
         mListenerView.setListener(null);
         mOriginalIcon = null;
