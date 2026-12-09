@@ -162,7 +162,7 @@ public class MemInfoView extends TextView implements Insettable {
         }
 
         LayoutParams lp = (LayoutParams) getLayoutParams();
-        int bottomMargin = mDp.getOverviewActionsClaimedSpaceBelow();
+        int bottomMargin = mDp.getMemInfoBottomMargin();
 
         lp.setMargins(lp.leftMargin, lp.topMargin, lp.rightMargin, bottomMargin);
         lp.gravity = Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM;
