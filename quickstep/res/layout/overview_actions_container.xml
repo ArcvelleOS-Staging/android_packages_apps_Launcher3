@@ -28,6 +28,7 @@
         android:layout_width="wrap_content"
         android:layout_height="@dimen/overview_actions_height"
         android:layout_gravity="bottom|center_horizontal"
+        android:gravity="center"
         android:orientation="horizontal">
 
         <Button
@@ -50,26 +51,22 @@
 
         <Button
             android:id="@+id/action_lens"
-            style="@style/OverviewActionButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/overview_actions_button_spacing"
             android:layout_marginEnd="@dimen/overview_actions_button_spacing"
             android:drawableStart="@drawable/ic_lens"
             android:text="@string/recents_lens_title"
-            android:theme="@style/ThemeControlHighlightWorkspaceColor"
             android:visibility="gone" />
 
         <Button
             android:id="@+id/action_clear_all"
-            style="@style/OverviewActionButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/overview_actions_button_spacing"
             android:layout_marginEnd="@dimen/overview_actions_button_spacing"
             android:drawableStart="@drawable/ic_clear_all"
-            android:text="@string/recents_clear_all_title"
-            android:theme="@style/ThemeControlHighlightWorkspaceColor" />
+            android:text="@string/recents_clear_all_title" />
 
     </LinearLayout>
 
