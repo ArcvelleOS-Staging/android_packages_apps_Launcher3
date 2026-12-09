@@ -21,12 +21,14 @@ import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
 import static com.android.launcher3.util.Executors.MODEL_EXECUTOR;
 
 import android.app.ActivityManager;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Debug;
 import android.os.Handler;
 import android.graphics.Rect;
+import android.provider.Settings;
 import android.text.format.Formatter;
 import android.util.AttributeSet;
 import android.util.FloatProperty;
@@ -220,9 +222,21 @@ public class MemInfoView extends TextView implements Insettable {
     public void setListener(Context context) {
         setOnClickListener(view -> {
             Intent intent = new Intent(Intent.ACTION_MAIN);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-            intent.setClassName("com.android.settings", "com.android.settings.Settings$DevRunningServicesActivity");
-            context.startActivity(intent);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            intent.setClassName("com.android.settings",
+                    "com.android.settings.Settings$RunningServicesActivity");
+            try {
+                context.startActivity(intent);
+            } catch (ActivityNotFoundException e) {
+                Log.w(TAG, "Running services are not available", e);
+                try {
+                    context.startActivity(new Intent(
+                            Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (ActivityNotFoundException ignored) {
+                    // Settings is unavailable.
+                }
+            }
         });
     }
 
@@ -270,7 +284,8 @@ public class MemInfoView extends TextView implements Insettable {
         @Override
         public void run() {
             MemInfoView view = viewRef.get();
-            if (view == null || view.mHandler == null) {
+            Handler handler = view != null ? view.mHandler : null;
+            if (handler == null) {
                 return;
             }
 
@@ -291,10 +306,8 @@ public class MemInfoView extends TextView implements Insettable {
 
             MAIN_EXECUTOR.getHandler().post(() -> view.setText(text));
 
-            if (view.mHandler != null) {
-                view.mHandler.removeCallbacks(this);
-                view.mHandler.postDelayed(this, 3000);
-            }
+            handler.removeCallbacks(this);
+            handler.postDelayed(this, 3000);
         }
     }
 
