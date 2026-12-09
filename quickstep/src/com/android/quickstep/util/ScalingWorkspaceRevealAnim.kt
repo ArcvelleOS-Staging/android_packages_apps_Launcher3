@@ -257,10 +257,24 @@ class ScalingWorkspaceRevealAnim(
         hotseat.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         animation.addListener(
             object : AnimatorListenerAdapter() {
+                override fun onAnimationStart(animation: Animator) {
+                    if (playBlur) hotseat.beginHomeReveal(animation)
+                }
+
                 override fun onAnimationCancel(animation: Animator) {
                     super.onAnimationCancel(animation)
                     Log.d(TAG, "onAnimationCancel")
                     applyBlur(0f)
+                    hotseat.endHomeReveal(animation)
+                }
+
+                override fun onAnimationEnd(animation: Animator) {
+                    // Allow one frame for focus to return, even if the launcher never gains it.
+                    if (playBlur && hotseat.isAttachedToWindow && !hotseat.hasWindowFocus()) {
+                        hotseat.postOnAnimation { hotseat.endHomeReveal(animation) }
+                    } else {
+                        hotseat.endHomeReveal(animation)
+                    }
                 }
 
                 override fun onAnimationPause(animation: Animator) {
