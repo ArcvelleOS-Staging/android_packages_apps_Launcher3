@@ -221,6 +221,7 @@ import com.android.quickstep.util.TraceStateLoggerHelper;
 import com.android.quickstep.util.unfold.LauncherUnfoldTransitionController;
 import com.android.quickstep.util.unfold.ProxyUnfoldTransitionProvider;
 import com.android.quickstep.views.FloatingTaskView;
+import com.android.quickstep.views.MemInfoView;
 import com.android.quickstep.views.OverviewActionsView;
 import com.android.quickstep.views.RecentsView;
 import com.android.quickstep.views.RecentsViewContainer;
@@ -272,6 +273,7 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
     private QuickstepTransitionManager mAppTransitionManager;
 
     private OverviewActionsView<?> mActionsView;
+    private MemInfoView mMemInfoView;
     private SysUIConnectionTracker mSysUIConnectionTracker;
     // Can be set from taskbar ui thread, read access has to follow below pattern
     //   TaskbarInteractor it = mTaskbarInteractor;
@@ -341,6 +343,7 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
         mDepthController.setSurfaceTransactionApplier(surfaceTransactionApplier);
 
         mActionsView = findViewById(R.id.overview_actions_view);
+        mMemInfoView = findViewById(R.id.meminfo);
         RecentsView<?, LauncherState> overviewPanel = getOverviewPanel();
         SystemUiProxy systemUiProxy = SystemUiProxy.INSTANCE.get(this);
         mSplitSelectStateController =
@@ -357,13 +360,17 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
         ViewGroup emptyRecentsMessageView = findViewById(R.id.empty_recents_message_view);
         overviewPanel.init(mActionsView, mSplitSelectStateController,
                 mDesktopRecentsTransitionController, surfaceTransactionApplier,
-                emptyRecentsMessageView);
+                emptyRecentsMessageView, mMemInfoView);
         mSplitWithKeyboardShortcutController = new SplitWithKeyboardShortcutController(
                 this, mSplitSelectStateController);
         mSplitToWorkspaceController = new SplitToWorkspaceController(this,
                 mSplitSelectStateController);
         mActionsView.updateDimension(getDeviceProfile(), overviewPanel.getLastComputedTaskSize());
         mActionsView.updateVerticalMargin(DisplayController.getNavigationMode(this));
+        if (mMemInfoView != null) {
+            mMemInfoView.setDp(getDeviceProfile());
+            mMemInfoView.updateVerticalMargin(DisplayController.getNavigationMode(this));
+        }
 
         mAppTransitionManager = buildAppTransitionManager();
         mAppTransitionManager.registerRemoteAnimations();
@@ -1324,6 +1331,11 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
     }
 
     @Override
+    public MemInfoView getMemInfoView() {
+        return mMemInfoView;
+    }
+
+    @Override
     protected void closeOpenViews(boolean animate) {
         super.closeOpenViews(animate);
         TaskUtils.closeSystemWindowsAsync(CLOSE_SYSTEM_WINDOWS_REASON_HOME_KEY);
@@ -1434,6 +1446,9 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
             getDragLayer().recreateControllers();
             if (mActionsView != null) {
                 mActionsView.updateVerticalMargin(info.getNavigationMode());
+            }
+            if (mMemInfoView != null) {
+                mMemInfoView.updateVerticalMargin(info.getNavigationMode());
             }
         }
     }
