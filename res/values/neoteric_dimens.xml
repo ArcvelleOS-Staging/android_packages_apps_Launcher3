@@ -10,6 +10,6 @@
 
     <!-- Memory info in overview -->
     <dimen name="meminfo_claimed_height">16dp</dimen>
-    <dimen name="meminfo_min_bottom_margin">48dp</dimen>
+    <dimen name="meminfo_min_bottom_margin">64dp</dimen>
 
 </resources>
