@@ -472,7 +472,9 @@ public class FloatingIconView extends FrameLayout implements
      */
     private void setOriginalDrawableBackground(@Nullable Supplier<Drawable> btvIcon) {
         if (!mIsOpening) {
-            mBtvDrawable.setBackground(btvIcon == null ? null : btvIcon.get());
+            Drawable bg = btvIcon == null ? null : btvIcon.get();
+            mBtvDrawable.setBackground(bg);
+            mBtvDrawable.setVisibility(bg == null ? INVISIBLE : VISIBLE);
         }
     }
 
@@ -503,6 +505,7 @@ public class FloatingIconView extends FrameLayout implements
                 setVisibility(VISIBLE);
                 updateViewsVisibility(false  /* isVisible */);
             } else {
+                setOriginalDrawableBackground(mIconLoadResult.btvDrawable);
                 mIconLoadResult.onIconLoaded = () -> {
                     if (cancellationSignal.isCanceled()) {
                         return;
@@ -723,7 +726,6 @@ public class FloatingIconView extends FrameLayout implements
                 view.mIconLoadResult = fetchIcon(launcher, originalView,
                         (ItemInfo) originalView.getTag(), isOpening);
             }
-            view.setOriginalDrawableBackground(view.mIconLoadResult.btvDrawable);
         }
         resetIconLoadResult();
 
@@ -863,6 +865,7 @@ public class FloatingIconView extends FrameLayout implements
         mIconLoadResult = null;
         mClipIconView.recycle();
         mBtvDrawable.setBackground(null);
+        mBtvDrawable.setVisibility(INVISIBLE);
         mFastFinishRunnable = null;
         mIconOffsetY = 0;
         mMatchVisibilityView = null;
