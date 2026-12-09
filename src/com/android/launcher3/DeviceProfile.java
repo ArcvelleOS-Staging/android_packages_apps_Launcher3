@@ -134,6 +134,10 @@ public class DeviceProfile {
 
     private final DropTargetProfile mDropTargetProfile;
 
+    // Meminfo in overview
+    public int memInfoHeight;
+    private int memInfoMinBottomMargin;
+
     // Taskbar
     private TaskbarProfile mTaskbarProfile;
 
@@ -234,6 +238,10 @@ public class DeviceProfile {
         mIsHotseatQsbEnabled = LauncherPrefs.isHotseatQsbEnabled(context);
 
         final Resources res = context.getResources();
+
+        memInfoHeight = LauncherPrefs.RECENTS_MEMINFO.get(context)
+                ? res.getDimensionPixelSize(R.dimen.meminfo_claimed_height) : 0;
+        memInfoMinBottomMargin = res.getDimensionPixelSize(R.dimen.meminfo_min_bottom_margin);
 
         overviewProfile = OverviewProfile.Factory.createOverviewProfile(res);
 
@@ -1103,12 +1111,21 @@ public class DeviceProfile {
                 : mDeviceProperties.getInsets().bottom;
     }
 
+    /** Returns the bottom margin for the memory info view. */
+    public int getMemInfoBottomMargin() {
+        int below = getOverviewActionsClaimedSpaceBelow();
+        // Immersive navigation zeroes navigation_bar_height on phones; keep the view
+        // off the screen edge like Lunaris does with the normal nav bar inset.
+        return memInfoHeight > 0 && mDeviceProperties.isPhone()
+                ? Math.max(below, memInfoMinBottomMargin) : below;
+    }
+
     /** Gets the space that the overview actions will take, including bottom margin. */
     public int getOverviewActionsClaimedSpace() {
         int overviewActionsSpace = mDeviceProperties.isLargeScreen()
                 ? 0
                 : (overviewProfile.getActionsTopMarginPx() + overviewProfile.getActionsHeight());
-        return overviewActionsSpace + getOverviewActionsClaimedSpaceBelow();
+        return overviewActionsSpace + memInfoHeight + getMemInfoBottomMargin();
     }
 
     /**
