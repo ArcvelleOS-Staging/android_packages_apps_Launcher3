@@ -135,7 +135,7 @@ public class DeviceProfile {
     private final DropTargetProfile mDropTargetProfile;
 
     // Meminfo in overview
-    public int memInfoHeight;
+    private int memInfoHeightPx;
     private int memInfoMinBottomMargin;
 
     // Taskbar
@@ -239,8 +239,7 @@ public class DeviceProfile {
 
         final Resources res = context.getResources();
 
-        memInfoHeight = LauncherPrefs.RECENTS_MEMINFO.get(context)
-                ? res.getDimensionPixelSize(R.dimen.meminfo_claimed_height) : 0;
+        memInfoHeightPx = res.getDimensionPixelSize(R.dimen.meminfo_claimed_height);
         memInfoMinBottomMargin = res.getDimensionPixelSize(R.dimen.meminfo_min_bottom_margin);
 
         overviewProfile = OverviewProfile.Factory.createOverviewProfile(res);
@@ -1111,12 +1110,21 @@ public class DeviceProfile {
                 : mDeviceProperties.getInsets().bottom;
     }
 
+    private boolean isMemInfoEnabled() {
+        return mInfo != null && LauncherPrefs.RECENTS_MEMINFO.get(mInfo.context);
+    }
+
+    /** Returns the height reserved for the memory info view. */
+    public int getMemInfoHeight() {
+        return isMemInfoEnabled() ? memInfoHeightPx : 0;
+    }
+
     /** Returns the bottom margin for the memory info view. */
     public int getMemInfoBottomMargin() {
         int below = getOverviewActionsClaimedSpaceBelow();
         // Immersive navigation zeroes navigation_bar_height on phones; keep the view
         // off the screen edge like Lunaris does with the normal nav bar inset.
-        return memInfoHeight > 0 && mDeviceProperties.isPhone()
+        return isMemInfoEnabled() && mDeviceProperties.isPhone()
                 ? Math.max(below, memInfoMinBottomMargin) : below;
     }
 
@@ -1125,7 +1133,7 @@ public class DeviceProfile {
         int overviewActionsSpace = mDeviceProperties.isLargeScreen()
                 ? 0
                 : (overviewProfile.getActionsTopMarginPx() + overviewProfile.getActionsHeight());
-        return overviewActionsSpace + memInfoHeight + getMemInfoBottomMargin();
+        return overviewActionsSpace + getMemInfoHeight() + getMemInfoBottomMargin();
     }
 
     /**
