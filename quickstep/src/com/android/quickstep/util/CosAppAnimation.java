@@ -7,7 +7,6 @@
 package com.android.quickstep.util;
 
 import android.content.Context;
-import android.os.UserManager;
 import android.view.animation.Interpolator;
 
 import com.android.launcher3.LauncherPrefs;
@@ -25,9 +24,7 @@ public final class CosAppAnimation {
     private CosAppAnimation() { }
 
     public static boolean isEnabled(Context context) {
-        UserManager users = context.getSystemService(UserManager.class);
-        return users != null && users.isUserUnlocked()
-                && LauncherPrefs.COS_APP_ANIMATIONS.get(context);
+        return LauncherPrefs.isCosAppAnimationEnabled(context);
     }
 
     private static Interpolator spring(float stiffness, float damping, long duration) {
