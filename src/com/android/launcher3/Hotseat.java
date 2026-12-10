@@ -432,6 +432,7 @@ public class Hotseat extends CellLayout implements Insettable {
 
     @Override
     protected void onDetachedFromWindow() {
+        removeCallbacks(mRefreshBlurAfterLayout);
         if (mBackgroundBlurDrawable != null) {
             mBackgroundBlurDrawable.setVisible(false, false);
             mBackgroundBlurDrawable.setCallback(null);
@@ -467,8 +468,7 @@ public class Hotseat extends CellLayout implements Insettable {
     public void onVisibilityAggregated(boolean isVisible) {
         super.onVisibilityAggregated(isVisible);
         if (isVisible) {
-            updateBlurState();
-            postInvalidate();
+            refreshBlur();
         } else {
             hideHotseatBlur();
         }
@@ -510,8 +510,7 @@ public class Hotseat extends CellLayout implements Insettable {
     public void onWindowFocusChanged(boolean hasWindowFocus) {
         super.onWindowFocusChanged(hasWindowFocus);
         if (hasWindowFocus) {
-            updateBlurState();
-            postInvalidate();
+            refreshBlurAfterTransition();
         }
     }
 
@@ -598,7 +597,21 @@ public class Hotseat extends CellLayout implements Insettable {
     /** Re-synchronizes dock blur state before PreDraw and schedules a redraw. */
     public void refreshBlur() {
         updateBlurState();
-        invalidate();
+        if (mBackgroundBlurDrawable != null && mBackgroundBlurDrawable.isVisible()) {
+            mBackgroundBlurDrawable.invalidateSelf();
+        }
+        postInvalidateOnAnimation();
+    }
+
+    private final Runnable mRefreshBlurAfterLayout = this::refreshBlur;
+
+    /** Recheck bounds once the workspace or window transition has settled. */
+    public void refreshBlurAfterTransition() {
+        refreshBlur();
+        removeCallbacks(mRefreshBlurAfterLayout);
+        if (isAttachedToWindow()) {
+            postOnAnimation(mRefreshBlurAfterLayout);
+        }
     }
 
     private void updateBlurState() {
