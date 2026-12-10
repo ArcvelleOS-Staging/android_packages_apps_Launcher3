@@ -119,7 +119,7 @@ constructor(
             isRecordingWorkspaceBlur = false
             folderIcon.folderName.visibility = folderNameVisibility
             folderIcon.setIconVisible(isIconVisible)
-            hotseat?.refreshBlur()
+            hotseat?.refreshBlurAfterTransition()
         }
     }
 
@@ -224,7 +224,7 @@ constructor(
         folderBlurDrawable?.setVisible(false, false)
         lastFolderCornerRadius = -1f
         // Synchronously restore/sync the dock blur before PreDraw once the folder backdrop is gone.
-        (activityContext as? Launcher)?.getHotseat()?.refreshBlur()
+        (activityContext as? Launcher)?.getHotseat()?.refreshBlurAfterTransition()
     }
 
     override fun isBlurEnabled(): Boolean = blurState.value
