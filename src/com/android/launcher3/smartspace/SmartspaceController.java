@@ -313,7 +313,6 @@ final class SmartspaceController {
         if (!TextUtils.isEmpty(info.city)) text.append(info.city).append(' ');
         if (info.temp != null) text.append(info.temp);
         if (!TextUtils.isEmpty(info.tempUnits)) text.append(info.tempUnits);
-        if (!TextUtils.isEmpty(info.condition)) text.append(" • ").append(info.condition);
         Icon icon = drawableToIcon(
                 mOmniJaws.getWeatherConditionImage(mContext, info.conditionCode));
         mLocal.put(SmartspaceEvent.WEATHER,
