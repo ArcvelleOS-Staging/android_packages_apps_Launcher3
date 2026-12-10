@@ -169,7 +169,7 @@ public class Hotseat extends CellLayout implements Insettable {
                     .getTranslationX(MultiTranslateDelegate.INDEX_NAV_BAR_ANIM);
         }
         mQsbAlphaChannels = new MultiValueAlpha(mQsb, ALPHA_CHANNEL_CHANNELS_COUNT);
-        mQsbAlphaChannels.setUpdateVisibility(true);
+        mQsbAlphaChannels.setUpdateVisibility(isQsbAllowed());
 
         mIconsAlphaChannels = new MultiValueAlpha(getShortcutsAndWidgets(),
                 ALPHA_CHANNEL_CHANNELS_COUNT) {
@@ -343,6 +343,7 @@ public class Hotseat extends CellLayout implements Insettable {
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) getLayoutParams();
         DeviceProfile grid = mActivity.getDeviceProfile();
 
+        mQsbAlphaChannels.setUpdateVisibility(isQsbAllowed());
         if (grid.isVerticalBarLayout()) {
             if (mQsb != null) mQsb.setVisibility(View.GONE);
             lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
@@ -751,18 +752,18 @@ public class Hotseat extends CellLayout implements Insettable {
         int paddingY = Utilities.dpToPx(mHasVerticalHotseat
                 ? BACKGROUND_END_PADDING_DP : BACKGROUND_ICON_PADDING_DP);
         mPillRect.inset(-paddingX, -paddingY);
-        if (hasStackedQsb() && mQsb.getWidth() > 0) {
+        if (hasStackedQsb() && mQsb.getWidth() > 0 && mQsb.getHeight() > 0) {
             if (isUnifiedDock()) {
                 // One card around the icons and the QSB search box.
                 int ring = getQsbRingPx();
                 int pad = Utilities.dpToPx(BACKGROUND_END_PADDING_DP);
-                mPillRect.left = mQsb.getLeft() + ring - pad;
-                mPillRect.right = mQsb.getRight() - ring + pad;
-                mPillRect.bottom = mQsb.getBottom() - ring + pad;
+                mPillRect.left = Math.min(mPillRect.left, mQsb.getLeft() + ring - pad);
+                mPillRect.right = Math.max(mPillRect.right, mQsb.getRight() - ring + pad);
+                mPillRect.bottom = Math.max(mPillRect.bottom, mQsb.getBottom() - ring + pad);
             } else {
                 // Match the QSB width and keep a gap above it instead of touching it.
-                mPillRect.left = mQsb.getLeft();
-                mPillRect.right = mQsb.getRight();
+                mPillRect.left = Math.min(mPillRect.left, mQsb.getLeft());
+                mPillRect.right = Math.max(mPillRect.right, mQsb.getRight());
                 int maxBottom = mQsb.getTop() - Utilities.dpToPx(BACKGROUND_QSB_GAP_DP);
                 if (maxBottom > mPillRect.top) {
                     mPillRect.bottom = Math.min(mPillRect.bottom, maxBottom);
@@ -781,9 +782,15 @@ public class Hotseat extends CellLayout implements Insettable {
         return getResources().getDimensionPixelSize(R.dimen.qsb_icon_padding);
     }
 
+    private boolean isQsbAllowed() {
+        DeviceProfile dp = mActivity.getDeviceProfile();
+        return !dp.isVerticalBarLayout() && dp.isHotseatQsbEnabled();
+    }
+
     /** Returns true if the QSB sits in its own row below the dock icons. */
     private boolean hasStackedQsb() {
-        return mQsb != null && mQsb.getVisibility() != GONE && !mHasVerticalHotseat
+        return mQsb != null && isQsbAllowed() && mQsb.getVisibility() == VISIBLE
+                && !mHasVerticalHotseat && mActivity.getDeviceProfile().getHotseatQsbWidth() > 0
                 && !mActivity.getDeviceProfile().getHotseatProfile().isQsbInline();
     }
 
@@ -820,7 +827,7 @@ public class Hotseat extends CellLayout implements Insettable {
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
 
-        if (mQsb != null && mQsb.getVisibility() != View.GONE) {
+        if (mQsb != null && isQsbAllowed() && mQsb.getVisibility() != View.GONE) {
             DeviceProfile dp = mActivity.getDeviceProfile();
             boolean unified = isUnifiedDock();
             updateQsbFrost();
@@ -832,7 +839,7 @@ public class Hotseat extends CellLayout implements Insettable {
                 qsbWidth = Math.min(qsbWidth + 2 * extra, getMeasuredWidth() - 2 * margin);
             }
             mQsb.measure(
-                    makeMeasureSpec(qsbWidth, MeasureSpec.EXACTLY),
+                    makeMeasureSpec(Math.max(0, qsbWidth), MeasureSpec.EXACTLY),
                     makeMeasureSpec(dp.getHotseatProfile().getQsbHeight(), MeasureSpec.EXACTLY)
             );
         }
@@ -846,7 +853,7 @@ public class Hotseat extends CellLayout implements Insettable {
             invalidate();
         }
 
-        if (mQsb == null || mQsb.getVisibility() == View.GONE) return;
+        if (mQsb == null || !isQsbAllowed() || mQsb.getVisibility() == View.GONE) return;
 
         int qsbMeasuredWidth = mQsb.getMeasuredWidth();
         int left;
