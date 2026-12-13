@@ -752,6 +752,16 @@ public class Hotseat extends CellLayout implements Insettable {
             return false;
         }
 
+        // The icon views can share temporary coordinates during rebind and overview.
+        // Anchor a horizontal dock to its configured slots, as the QSB does.
+        if (!mHasVerticalHotseat && mCountX > 0 && mCountY == 1) {
+            minCellX = 0;
+            maxCellX = mCountX - 1;
+            minCellY = maxCellY = 0;
+        } else if (minCellX < 0 || minCellY < 0 || maxCellX >= mCountX || maxCellY >= mCountY) {
+            return false;
+        }
+
         cellToRect(minCellX, minCellY, maxCellX - minCellX + 1, maxCellY - minCellY + 1,
                 mPillRect);
         mPillRect.offset(Math.round(icons.getTranslationX()), Math.round(icons.getTranslationY()));
