@@ -29,6 +29,7 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.view.View
+import android.view.ViewRootImpl
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable
 import com.android.launcher3.Launcher
 import com.android.launcher3.LauncherState
@@ -68,20 +69,39 @@ constructor(
     private var isRecordingWorkspaceBlur = false
     private var activeFolderRef: WeakReference<Folder>? = null
     private var lastFolderCornerRadius = -1f
-    private val folderBlurDrawable: BackgroundBlurDrawable? by lazy {
-        if (!isBlurEnabled()) null
-        else
-            activityContext.dragLayer.getViewRootImpl()
-                .createBackgroundBlurDrawable()?.apply {
-                    setBlurRadius(folderBlurRadius.toInt())
-                    setVisible(false, false)
-                }
+    private var folderBlurRoot: ViewRootImpl? = null
+    private var folderBlurDrawable: BackgroundBlurDrawable? = null
+
+    private fun clearFolderBlur() {
+        folderBlurDrawable?.setVisible(false, false)
+        folderBlurDrawable = null
+        folderBlurRoot = null
+        lastFolderCornerRadius = -1f
+    }
+
+    private fun canUseFolderBlur(): Boolean {
+        if (isRecordingWorkspaceBlur) return false
+        if (isBlurEnabled()) return true
+        clearFolderBlur()
+        return false
+    }
+
+    private fun getOrCreateFolderBlurDrawable(): BackgroundBlurDrawable? {
+        val root = activityContext.dragLayer.viewRootImpl
+        if (root !== folderBlurRoot) clearFolderBlur()
+        if (root == null) return null
+
+        // Only cache a successful allocation for this window and folder session.
+        folderBlurDrawable?.let { return it }
+        return root.createBackgroundBlurDrawable()?.apply {
+            setBlurRadius(folderBlurRadius.toInt())
+            folderBlurRoot = root
+            folderBlurDrawable = this
+        }
     }
 
     override fun prepareToOpenFolder(folder: Folder) {
-        if (!isBlurEnabled() || isRecordingWorkspaceBlur) {
-            return
-        }
+        if (!canUseFolderBlur()) return
 
         activeFolderRef = WeakReference(folder)
         if (workspaceBlurRenderNode.hasDisplayList()) {
@@ -126,9 +146,7 @@ constructor(
     override fun isPreparingWorkspaceBlur(): Boolean = isRecordingWorkspaceBlur
 
     override fun updateFolderBlur(view: View, pathWrapper: PathWrapper?) {
-        if (!isBlurEnabled() || isRecordingWorkspaceBlur) {
-            return
-        }
+        if (!canUseFolderBlur()) return
         val activeFolder = activeFolderRef?.get()
         if (view is Folder && activeFolder != null && activeFolder !== view) {
             return
@@ -137,9 +155,7 @@ constructor(
     }
 
     override fun drawFolderBlur(canvas: Canvas, pathWrapper: PathWrapper?, view: View) {
-        if (!isBlurEnabled() || isRecordingWorkspaceBlur) {
-            return
-        }
+        if (!canUseFolderBlur()) return
         val activeFolder = activeFolderRef?.get()
         if (view is Folder && activeFolder != null && activeFolder !== view) {
             return
@@ -185,7 +201,7 @@ constructor(
         pathWrapper: PathWrapper?,
         view: View,
     ): BackgroundBlurDrawable? {
-        val d = folderBlurDrawable ?: return null
+        val d = getOrCreateFolderBlurDrawable() ?: return null
         val targetCornerRadius: Float
         if (pathWrapper != null) {
             pathWrapper.bounds.roundOut(bounds)
@@ -221,8 +237,7 @@ constructor(
         if (workspaceBlurRenderNode.hasDisplayList()) {
             workspaceBlurRenderNode.discardDisplayList()
         }
-        folderBlurDrawable?.setVisible(false, false)
-        lastFolderCornerRadius = -1f
+        clearFolderBlur()
         // Synchronously restore/sync the dock blur before PreDraw once the folder backdrop is gone.
         (activityContext as? Launcher)?.getHotseat()?.refreshBlurAfterTransition()
     }
