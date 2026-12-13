@@ -25,8 +25,6 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
-import android.os.Debug;
-import android.os.Handler;
 import android.graphics.Rect;
 import android.provider.Settings;
 import android.text.format.Formatter;
@@ -38,7 +36,6 @@ import android.view.View;
 import android.widget.FrameLayout.LayoutParams;
 import android.widget.TextView;
 
-import com.android.internal.util.MemInfoReader;
 
 import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.LauncherPrefs;
@@ -48,19 +45,8 @@ import com.android.launcher3.display.DisplayController;
 import com.android.launcher3.util.MultiValueAlpha;
 import com.android.launcher3.util.NavigationMode;
 
-import java.io.BufferedReader;
-import java.io.FileReader;
-import java.io.IOException;
-import java.lang.Runnable;
-import java.lang.ref.WeakReference;
-import java.math.BigDecimal;
-import java.util.List;
-import java.util.Locale;
 
 public class MemInfoView extends TextView implements Insettable {
-
-    private static final int UNIT_CONVERT_THRESHOLD = 1024; /* MiB */
-    private static final BigDecimal GB2MB = new BigDecimal(1024);
 
     private static final int ALPHA_STATE_CTRL = 0;
     public static final int ALPHA_FS_PROGRESS = 1;
@@ -84,31 +70,17 @@ public class MemInfoView extends TextView implements Insettable {
 
     private DeviceProfile mDp;
     private MultiValueAlpha mAlpha;
-    private ActivityManager mActivityManager;
-
-    private Handler mHandler;
-
-    private String mMemInfoText;
-
-    private ActivityManager.MemoryInfo memInfo;
-    private MemInfoReader mMemInfoReader;
-
-    private Context mContext;
-
-    String mTotalResult;
+    private final ActivityManager mActivityManager;
+    private int mGeneration;
+    private boolean mMonitoring;
+    private final Runnable mRefresh = this::refreshMemory;
 
     public MemInfoView(Context context, AttributeSet attrs) {
         super(context, attrs);
 
-        mContext = context;
         mAlpha = new MultiValueAlpha(this, 2);
         mAlpha.setUpdateVisibility(true);
         mActivityManager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
-        memInfo = new ActivityManager.MemoryInfo();
-        mMemInfoReader = new MemInfoReader();
-        mTotalResult = formatTotalMemory();
-
-        mMemInfoText = context.getResources().getString(R.string.meminfo_text);
         setListener(context);
     }
 
@@ -121,8 +93,17 @@ public class MemInfoView extends TextView implements Insettable {
 
         super.setVisibility(visibility);
 
-        if (visibility == VISIBLE) {
-            startMemoryMonitoring();
+        if (visibility != VISIBLE) stopMemoryMonitoring();
+    }
+
+    @Override
+    public void onVisibilityAggregated(boolean isVisible) {
+        super.onVisibilityAggregated(isVisible);
+        if (isVisible && LauncherPrefs.RECENTS_MEMINFO.get(getContext())) {
+            if (!mMonitoring) {
+                mMonitoring = true;
+                refreshMemory();
+            }
         } else {
             stopMemoryMonitoring();
         }
@@ -171,54 +152,6 @@ public class MemInfoView extends TextView implements Insettable {
         setLayoutParams(lp);
     }
 
-    private String formatTotalMemory() {
-        mActivityManager.getMemoryInfo(memInfo);
-        double totalMemoryGB = memInfo.totalMem / (1024.0 * 1024.0 * 1024.0);
-        int roundedMemoryGB = roundToNearestKnownRamSize(totalMemoryGB);
-        return roundedMemoryGB + " GB";
-    }
-
-    private int roundToNearestKnownRamSize(double memoryGB) {
-        int[] knownSizes = {1, 2, 3, 4, 6, 8, 10, 12, 16, 32, 48, 64};
-        if (memoryGB <= 0) return 1;
-        for (int size : knownSizes) {
-            if (memoryGB <= size) return size;
-        }
-        return knownSizes[knownSizes.length - 1];
-    }
-
-    private long getZramSize() {
-        if (!LauncherPrefs.RECENTS_MEMINFO_ZRAM.get(getContext()))
-            return 0;
-
-        long zramSize = 0;
-
-        try (BufferedReader reader = new BufferedReader(new FileReader("/sys/block/zram0/disksize"))) {
-            zramSize = Long.parseLong(reader.readLine().trim());
-        } catch (IOException | NumberFormatException e) {
-            Log.w(TAG, "Primary ZRAM location failed, trying fallback", e);
-        }
-
-        if (zramSize == 0) {
-            try (BufferedReader reader = new BufferedReader(new FileReader("/proc/swaps"))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    if (line.contains("zram0")) {
-                        String[] parts = line.split("\\s+");
-                        if (parts.length > 2) {
-                            zramSize = Long.parseLong(parts[2]) * 1024; // KB to bytes
-                        }
-                        break;
-                    }
-                }
-            } catch (IOException | NumberFormatException e) {
-                Log.w(TAG, "Fallback ZRAM location not available", e);
-            }
-        }
-
-        return zramSize;
-    }
-
     public void setListener(Context context) {
         setOnClickListener(view -> {
             Intent intent = new Intent(Intent.ACTION_MAIN);
@@ -240,78 +173,28 @@ public class MemInfoView extends TextView implements Insettable {
         });
     }
 
-    private long getTotalBackgroundMemory() {
-        long totalBackgroundMemory = 0;
-        List<ActivityManager.RunningAppProcessInfo> runningProcesses = mActivityManager.getRunningAppProcesses();
-        if (runningProcesses != null) {
-            int[] pids = new int[runningProcesses.size()];
-            for (int i = 0; i < runningProcesses.size(); i++) {
-                pids[i] = runningProcesses.get(i).pid;
-            }
-            Debug.MemoryInfo[] memoryInfos = mActivityManager.getProcessMemoryInfo(pids);
-            for (int i = 0; i < memoryInfos.length; i++) {
-                ActivityManager.RunningAppProcessInfo info = runningProcesses.get(i);
-                if (info.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_BACKGROUND) {
-                    long memorySize = memoryInfos[i].getTotalPss() * 1024L;
-                    totalBackgroundMemory += memorySize;
-                }
-            }
-        }
-        return totalBackgroundMemory;
-    }
-
-    private void startMemoryMonitoring() {
-        if (mHandler == null) {
-            mHandler = MODEL_EXECUTOR.getHandler();
-            mHandler.post(mWorker);
-        }
+    private void refreshMemory() {
+        if (!mMonitoring) return;
+        int generation = mGeneration;
+        MODEL_EXECUTOR.execute(() -> {
+            ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
+            mActivityManager.getMemoryInfo(info);
+            MAIN_EXECUTOR.execute(() -> {
+                if (!mMonitoring || generation != mGeneration || !isAttachedToWindow()) return;
+                Context context = getContext();
+                setText(context.getString(R.string.meminfo_text,
+                        Formatter.formatShortFileSize(context, info.availMem),
+                        Formatter.formatShortFileSize(context, info.totalMem)));
+                postDelayed(mRefresh, 3000);
+            });
+        });
     }
 
     private void stopMemoryMonitoring() {
-        if (mHandler != null) {
-            mHandler.removeCallbacks(mWorker);
-            mHandler = null;
-        }
+        mMonitoring = false;
+        mGeneration++;
+        removeCallbacks(mRefresh);
     }
-
-    private static class MemoryWorker implements Runnable {
-        private final WeakReference<MemInfoView> viewRef;
-
-        MemoryWorker(MemInfoView view) {
-            viewRef = new WeakReference<>(view);
-        }
-
-        @Override
-        public void run() {
-            MemInfoView view = viewRef.get();
-            Handler handler = view != null ? view.mHandler : null;
-            if (handler == null) {
-                return;
-            }
-
-            view.mMemInfoReader.readMemInfo();
-            long freeMemory = view.mMemInfoReader.getFreeSize() +
-                              view.mMemInfoReader.getCachedSize() +
-                              view.getTotalBackgroundMemory();
-            long zramSize = view.getZramSize();
-
-            String availResult = Formatter.formatShortFileSize(view.mContext, freeMemory);
-            String text;
-            if (zramSize > 0) {
-                String zramResult = Formatter.formatShortFileSize(view.mContext, zramSize);
-                text = String.format(Locale.getDefault(), view.mMemInfoText, availResult, view.mTotalResult + " + " + zramResult);
-            } else {
-                text = String.format(Locale.getDefault(), view.mMemInfoText, availResult, view.mTotalResult);
-            }
-
-            MAIN_EXECUTOR.getHandler().post(() -> view.setText(text));
-
-            handler.removeCallbacks(this);
-            handler.postDelayed(this, 3000);
-        }
-    }
-
-    private final MemoryWorker mWorker = new MemoryWorker(this);
 
     @Override
     protected void onDetachedFromWindow() {
