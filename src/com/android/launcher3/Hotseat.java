@@ -620,12 +620,12 @@ public class Hotseat extends CellLayout implements Insettable {
 
     private float computePillCornerRadius() {
         float cornerRadius = Math.min(mPillRect.width(), mPillRect.height()) / 2f;
-        if (isUnifiedDock()) {
+        if (isUnifiedDock() && mQsb.getWidth() > 0 && mQsb.getHeight() > 0) {
             // Keep the corners concentric with the search box.
             cornerRadius = Math.min(cornerRadius, mQsb.getHeight() / 2f - getQsbRingPx()
                     + Utilities.dpToPx(BACKGROUND_END_PADDING_DP));
         }
-        return cornerRadius;
+        return Math.max(0f, cornerRadius);
     }
 
     private boolean syncBlurDrawable() {
@@ -861,11 +861,15 @@ public class Hotseat extends CellLayout implements Insettable {
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
+        layoutQsb(l, t, r, b);
         if (mShowHotseatBg) {
+            // The blur region is collected before draw, so use this frame's search box bounds.
             updateBlurState();
             invalidate();
         }
+    }
 
+    private void layoutQsb(int l, int t, int r, int b) {
         if (mQsb == null || !isQsbAllowed() || mQsb.getVisibility() == View.GONE) return;
 
         int qsbMeasuredWidth = mQsb.getMeasuredWidth();
