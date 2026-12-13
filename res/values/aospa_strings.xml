@@ -61,7 +61,7 @@
     <string name="recents_lens_title">Lens</string>
     <string name="recents_meminfo_title">Memory info</string>
     <string name="recents_screenshot_title">Screenshot</string>
-    <string name="meminfo_text">%1$s Available | %2$s Total</string>
+    <string name="meminfo_text">%1$s of %2$s RAM free</string>
 
     <!-- Settings categories -->
     <string name="category_home">Home screen</string>
