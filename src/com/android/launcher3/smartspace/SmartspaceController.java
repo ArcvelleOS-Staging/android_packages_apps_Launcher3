@@ -86,19 +86,13 @@ final class SmartspaceController {
     private String mWeatherText;
     private int mWeatherBmpGen;
     private OmniJawsClient mOmniJaws;
-    private final OmniJawsClient.OmniJawsObserver mOmniJawsObserver =
-            new OmniJawsClient.OmniJawsObserver() {
-                @Override
-                public void weatherUpdated() {
-                    updateOmniJawsWeather();
-                }
-
-                @Override
-                public void weatherError(int errorReason) {
-                    mLocal.remove(SmartspaceEvent.WEATHER);
-                    publish();
-                }
-            };
+    private int mWeatherGeneration;
+    private final ContentObserver mWeatherObserver = new ContentObserver(mHandler) {
+        @Override
+        public void onChange(boolean selfChange) {
+            refreshOmniJawsWeather();
+        }
+    };
     private final SharedPreferences.OnSharedPreferenceChangeListener mPreferenceListener =
             (prefs, key) -> {
                 if (LauncherPrefs.SMARTSPACE_WEATHER_PROVIDER.getSharedPrefKey().equals(key)) {
@@ -260,11 +254,11 @@ final class SmartspaceController {
     }
 
     private void startWeatherProvider() {
-        if (!SmartspaceEvent.WEATHER.isEnabled(mContext)) return;
         stopOmniJawsWeather();
         stopSeraphixWeather();
         mLocal.remove(SmartspaceEvent.WEATHER);
         publish();
+        if (!mActive || !SmartspaceEvent.WEATHER.isEnabled(mContext)) return;
         String provider = LauncherPrefs.SMARTSPACE_WEATHER_PROVIDER.get(mContext);
         if ("seraphix".equals(provider)) {
             startSeraphixWeather();
@@ -277,54 +271,70 @@ final class SmartspaceController {
     }
 
     private boolean startOmniJawsWeather() {
+        OmniJawsClient client = new OmniJawsClient();
         try {
-            OmniJawsClient client = OmniJawsClient.get();
-            if (!client.isOmniJawsEnabled(mContext)) return false;
+            if (!client.isOmniJawsServiceInstalled(mContext)) return false;
             mOmniJaws = client;
-            client.addObserver(mContext, mOmniJawsObserver);
-            UI_HELPER_EXECUTOR.execute(() -> {
-                client.queryWeather(mContext);
-                MAIN_EXECUTOR.execute(() -> {
-                    if (mOmniJaws == client) updateOmniJawsWeather();
-                });
-            });
+            mContext.getContentResolver().registerContentObserver(
+                    OmniJawsClient.SETTINGS_URI, false, mWeatherObserver);
+            mContext.getContentResolver().registerContentObserver(
+                    OmniJawsClient.WEATHER_URI, false, mWeatherObserver);
+            refreshOmniJawsWeather();
             return true;
-        } catch (Throwable t) {
-            Log.w(TAG, "OmniJaws weather unavailable", t);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "OmniJaws weather unavailable", e);
             stopOmniJawsWeather();
             return false;
         }
     }
 
     private void stopOmniJawsWeather() {
-        if (mOmniJaws != null) {
-            try {
-                mOmniJaws.removeObserver(mContext, mOmniJawsObserver);
-            } catch (Throwable ignored) { }
-        }
+        mWeatherGeneration++;
+        if (mOmniJaws == null) return;
         mOmniJaws = null;
+        mContext.getContentResolver().unregisterContentObserver(mWeatherObserver);
     }
 
-    private void updateOmniJawsWeather() {
-        if (!mActive || mOmniJaws == null) return;
-        OmniJawsClient.WeatherInfo info = mOmniJaws.getWeatherInfo();
-        if (info == null) return;
-        StringBuilder text = new StringBuilder();
-        if (!TextUtils.isEmpty(info.city)) text.append(info.city).append(' ');
-        if (info.temp != null) text.append(info.temp);
-        if (!TextUtils.isEmpty(info.tempUnits)) text.append(info.tempUnits);
-        Icon icon = drawableToIcon(
-                mOmniJaws.getWeatherConditionImage(mContext, info.conditionCode));
-        mLocal.put(SmartspaceEvent.WEATHER,
-                new SmartspaceCard("omnijaws_weather", SmartspaceEvent.WEATHER,
-                        text.toString(), info.condition, icon, v -> openOmniJawsWeather(),
-                        System.currentTimeMillis() + DateUtils.HOUR_IN_MILLIS));
-        publish();
+    private void refreshOmniJawsWeather() {
+        OmniJawsClient client = mOmniJaws;
+        if (!mActive || client == null) return;
+        int generation = ++mWeatherGeneration;
+        UI_HELPER_EXECUTOR.execute(() -> {
+            boolean enabled = client.isOmniJawsEnabled(mContext);
+            if (enabled) client.queryWeather(mContext);
+            OmniJawsClient.WeatherInfo info = enabled ? client.getWeatherInfo() : null;
+            MAIN_EXECUTOR.execute(() -> {
+                if (!mActive || client != mOmniJaws || generation != mWeatherGeneration) return;
+                if (info == null || TextUtils.isEmpty(info.temp)) {
+                    SmartspaceCard previous = mLocal.get(SmartspaceEvent.WEATHER);
+                    if (previous != null && "omnijaws_weather".equals(previous.id)) {
+                        if (enabled && previous.expiresAt > System.currentTimeMillis()) return;
+                        mLocal.remove(SmartspaceEvent.WEATHER);
+                    }
+                    if (mSeraphix == null) startSeraphixWeather();
+                    publish();
+                    return;
+                }
+                stopSeraphixWeather();
+                StringBuilder text = new StringBuilder();
+                if (!TextUtils.isEmpty(info.city)) text.append(info.city).append(' ');
+                text.append(info.temp);
+                if (!TextUtils.isEmpty(info.tempUnits)) text.append(info.tempUnits);
+                Icon icon = drawableToIcon(client.getWeatherConditionImage(mContext,
+                        info.conditionCode));
+                mLocal.put(SmartspaceEvent.WEATHER,
+                        new SmartspaceCard("omnijaws_weather", SmartspaceEvent.WEATHER,
+                                text.toString(), info.condition, icon, v -> openOmniJawsWeather(),
+                                System.currentTimeMillis() + DateUtils.HOUR_IN_MILLIS));
+                publish();
+            });
+        });
     }
 
     private void openOmniJawsWeather() {
         try {
-            Intent intent = OmniJawsClient.get().getWeatherActivityIntent(mContext);
+            Intent intent = new Intent(Intent.ACTION_MAIN).setClassName(
+                    OmniJawsClient.SERVICE_PACKAGE, OmniJawsClient.SERVICE_PACKAGE + ".WeatherActivity");
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             mContext.startActivity(intent);
         } catch (RuntimeException e) {
@@ -349,7 +359,7 @@ final class SmartspaceController {
                 mSeraphix = new SeraphixDataProvider(
                         mContext, SERAPHIX_HOST_ID, LauncherPrefs.SERAPHIX_HOLDER_ID.get(mContext));
                 mSeraphix.setOnDataUpdated(card -> {
-                    if (!mActive) return;
+                    if (!mActive || mSeraphix == null) return;
                     String text = card.getText();
                     Bitmap image = card.getImage();
                     int bmpGen = image == null ? 0 : image.getGenerationId();
@@ -465,6 +475,10 @@ final class SmartspaceController {
         List<SmartspaceCard> cards = new ArrayList<>();
         Set<String> ids = new HashSet<>();
         SmartspaceCard localWeather = mLocal.get(SmartspaceEvent.WEATHER);
+        boolean preferOmniJaws = localWeather != null
+                && "omnijaws_weather".equals(localWeather.id)
+                && localWeather.expiresAt > now
+                && "omnijaws".equals(LauncherPrefs.SMARTSPACE_WEATHER_PROVIDER.get(mContext));
         boolean hasRemoteWeather = false;
         boolean hasRemoteWeatherIcon = false;
         boolean hasRemoteFlashlight = false;
@@ -474,6 +488,9 @@ final class SmartspaceController {
         for (SmartspaceTarget target : mTargets) {
             try {
                 SmartspaceCard card = SmartspaceCard.fromTarget(mContext, target);
+                if (card != null && preferOmniJaws && card.event == SmartspaceEvent.WEATHER) {
+                    continue;
+                }
                 if (card != null && ids.add(card.id)) {
                     cards.add(card);
                     if (card.event == SmartspaceEvent.WEATHER) {
