@@ -91,6 +91,7 @@ import android.os.Looper;
 import android.os.RemoteException;
 import android.os.SystemProperties;
 import android.os.UserHandle;
+import android.os.UserManager;
 import android.provider.Settings;
 import android.util.FloatProperty;
 import android.util.Log;
@@ -256,6 +257,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
     private final int mMaxBlurRadius;
     private final boolean mIsAppLaunchBlurEnabled;
     private final boolean mCosAppAnimations;
+    private final boolean mUseTunedAppAnimations;
 
     private final StartingWindowListener mStartingWindowListener = new StartingWindowListener();
 
@@ -366,13 +368,18 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         }
 
         mCosAppAnimations = CosAppAnimation.isEnabled(launcher);
+        // ColorOS already uses the tuned crop, blur and fallback close parameters.
+        UserManager users = launcher.getSystemService(UserManager.class);
+        mUseTunedAppAnimations = mCosAppAnimations || (users != null && users.isUserUnlocked()
+                && LauncherPrefs.TUNED_APP_ANIMATIONS.get(launcher));
         mOpeningXInterpolator = mCosAppAnimations ? CosAppAnimation.OPEN : AnimationUtils.loadInterpolator(
                 launcher, R.interpolator.app_open_x);
         mOpeningInterpolator = mCosAppAnimations ? CosAppAnimation.OPEN : AnimationUtils.loadInterpolator(
                 launcher, R.interpolator.emphasized_interpolator);
         mLatencyTracker = LatencyTracker.getInstance(launcher);
 
-        mMaxBlurRadius = res.getDimensionPixelSize(R.dimen.max_app_launch_blur_radius);
+        mMaxBlurRadius = res.getDimensionPixelSize(mUseTunedAppAnimations
+                ? R.dimen.max_app_launch_blur_radius : R.dimen.max_depth_blur_radius_enhanced);
         mIsAppLaunchBlurEnabled = appLaunchBlur() && res.getBoolean(
                 com.android.internal.R.bool.config_enableAppLaunchBlur);
     }
@@ -998,9 +1005,15 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 : 0f;
         final float finalShadowRadius = appTargetsAreTranslucent ? 0 : mMaxShadowRadius;
 
+        final Interpolator geometryInterpolator =
+                mUseTunedAppAnimations ? DECELERATE_1_5 : mOpeningInterpolator;
+        final Interpolator blurInterpolator = mUseTunedAppAnimations
+                ? clampToDuration(DECELERATE_1_5, 0, (long) (getAppLaunchDuration() * 0.75f),
+                        getAppLaunchDuration())
+                : DECELERATE_1_5;
         MultiValueUpdateListener listener = new MultiValueUpdateListener(mOpeningInterpolator) {
             FloatProp mDx = new FloatProp(0, prop.dX, mOpeningXInterpolator);
-            FloatProp mDy = new FloatProp(0, prop.dY, DECELERATE_1_5);
+            FloatProp mDy = new FloatProp(0, prop.dY, geometryInterpolator);
 
             FloatProp mIconScaleToFitScreen = new FloatProp(prop.initialAppIconScale,
                     prop.finalAppIconScale);
@@ -1011,17 +1024,17 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
             FloatProp mWindowRadius =
                     new FloatProp(initialWindowRadius, getWindowCornerRadius(mLauncher),
-                            DECELERATE_1_5);
-            FloatProp mShadowRadius = new FloatProp(0, finalShadowRadius, DECELERATE_1_5);
+                            geometryInterpolator);
+            FloatProp mShadowRadius = new FloatProp(0, finalShadowRadius, geometryInterpolator);
 
             FloatProp mCropRectCenterX = new FloatProp(prop.cropCenterXStart, prop.cropCenterXEnd,
-                    DECELERATE_1_5);
+                    geometryInterpolator);
             FloatProp mCropRectCenterY = new FloatProp(prop.cropCenterYStart, prop.cropCenterYEnd,
-                    DECELERATE_1_5);
+                    geometryInterpolator);
             FloatProp mCropRectWidth = new FloatProp(prop.cropWidthStart, prop.cropWidthEnd,
-                    DECELERATE_1_5);
+                    geometryInterpolator);
             FloatProp mCropRectHeight = new FloatProp(prop.cropHeightStart, prop.cropHeightEnd,
-                    DECELERATE_1_5);
+                    geometryInterpolator);
 
             FloatProp mNavFadeOut = new FloatProp(1f, 0f, clampToDuration(
                     NAV_FADE_OUT_INTERPOLATOR, 0, ANIMATION_NAV_FADE_OUT_DURATION,
@@ -1032,11 +1045,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                             : ANIMATION_DELAY_NAV_FADE_IN,
                     ANIMATION_NAV_FADE_IN_DURATION, getAppLaunchDuration()));
 
-            long blurDuration = (long) (getAppLaunchDuration() * 0.75f);
-            FloatProp mBlurRadius = new FloatProp(0f, mMaxBlurRadius, clampToDuration(
-                    DECELERATE_1_5, 0, blurDuration, getAppLaunchDuration()));
-            FloatProp mBlurScrimAlpha = new FloatProp(0f, scrimAlpha, clampToDuration(
-                    DECELERATE_1_5, 0, blurDuration, getAppLaunchDuration()));
+            FloatProp mBlurRadius = new FloatProp(0f, mMaxBlurRadius, blurInterpolator);
+            FloatProp mBlurScrimAlpha = new FloatProp(0f, scrimAlpha, blurInterpolator);
 
             @Override
             public void onUpdate(float percent, boolean initOnly) {
@@ -1056,13 +1066,13 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                             dragLayerBounds[0], dragLayerBounds[1], hasSplashScreen,
                             floatingView.isDifferentFromAppIcon());
                     mCropRectCenterY = new FloatProp(prop.cropCenterYStart, prop.cropCenterYEnd,
-                            DECELERATE_1_5);
+                            geometryInterpolator);
                     mCropRectHeight = new FloatProp(prop.cropHeightStart, prop.cropHeightEnd,
-                            DECELERATE_1_5);
-                    mDy = new FloatProp(0, prop.dY, DECELERATE_1_5);
+                            geometryInterpolator);
+                    mDy = new FloatProp(0, prop.dY, geometryInterpolator);
                     mIconScaleToFitScreen = new FloatProp(prop.initialAppIconScale,
                             prop.finalAppIconScale);
-                    float interpolatedPercent = DECELERATE_1_5.getInterpolation(percent);
+                    float interpolatedPercent = geometryInterpolator.getInterpolation(percent);
                     mCropRectHeight.value = Utilities.mapRange(interpolatedPercent,
                             prop.cropHeightStart, prop.cropHeightEnd);
                     mCropRectCenterY.value = Utilities.mapRange(interpolatedPercent,
@@ -1946,10 +1956,11 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         closingAnimator.setDuration(duration);
         boolean isFreeform = isFreeformAnimation(appTargets);
         float translateY = isFreeform ? mClosingFreeformWindowTransY : mClosingWindowTransY;
-        float endScale = isFreeform ? 0.95f : 0.94f;
+        float endScale = isFreeform ? 0.95f : (mUseTunedAppAnimations ? 0.94f : 1f);
         Interpolator alphaInterpolator = isFreeform
                 ? clampToDuration(LINEAR, 0, 100, duration)
-                : clampToDuration(LINEAR, 40, 200, duration);
+                : clampToDuration(LINEAR, mUseTunedAppAnimations ? 40 : 25,
+                        mUseTunedAppAnimations ? 200 : 125, duration);
         closingAnimator.addUpdateListener(new MultiValueUpdateListener() {
             FloatProp mDy = new FloatProp(0, translateY, DECELERATE_1_7);
             FloatProp mScale = new FloatProp(1f, endScale, DECELERATE_1_7);
