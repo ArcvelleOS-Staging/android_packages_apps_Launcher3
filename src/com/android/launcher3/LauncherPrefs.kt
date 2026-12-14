@@ -294,6 +294,7 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val ALLAPPS_THEMED_ICONS = backedUpItem("pref_allapps_themed_icons", false)
         @JvmField val NOTHING_STYLE_ICONS = backedUpItem("pref_nothing_style_icons", false)
         @JvmField val COS_APP_ANIMATIONS = backedUpItem("pref_cos_app_animations", false)
+        @JvmField val TUNED_APP_ANIMATIONS = backedUpItem("pref_tuned_app_animations", false)
         @JvmField val SHOW_HOTSEAT_BG = backedUpItem("pref_show_hotseat_bg", false)
         @JvmField val HOTSEAT_BLUR = backedUpItem("pref_hotseat_blur", true)
         @JvmField val BLUR_DEPTH = backedUpItem("pref_blur_depth", 30)
