@@ -754,6 +754,9 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         Folder openFolder = getOpen(mActivityContext);
         closeOpenFolder(openFolder);
 
+        // A cancelled close still runs closeComplete(), which detaches the folder
+        // and unbinds its items. Finish it before preparing the new open.
+        cancelRunningAnimations();
         mBlurBackgroundHelper.prepareToOpenFolder(this);
 
         mContent.bindItems(items);
@@ -789,10 +792,6 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         // leads to an inconsistent state if you drag out of the folder and drag back in without
         // dropping. One resulting issue is that replaceFolderWithFinalItem() can be called twice.
         mDeleteFolderOnDropCompleted = false;
-
-        cancelRunningAnimations();
-        Log.d("b/383526431", "animateOpen: content child count after cancelling"
-                + " animation: " + mContent.getTotalChildCount());
 
         AnimatorSet animatorSet = getFolderAnimationManager()
                 .createAnimatorSet(/* isOpening */ true);
