@@ -33,6 +33,7 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Outline;
@@ -74,6 +75,7 @@ import com.android.launcher3.DropTarget.DragObject;
 import com.android.launcher3.Flags;
 import com.android.launcher3.Insettable;
 import com.android.launcher3.InsettableFrameLayout;
+import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem;
@@ -151,6 +153,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 }
             };
     private final Paint mNavBarScrimPaint;
+    private final boolean mPitchBlackDrawer;
     private final int mHeaderProtectionColor;
     private final int mPrivateSpaceBottomExtraSpace;
     private final Path mTmpPath = new Path();
@@ -198,6 +201,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     public ActivityAllAppsContainerView(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
         mActivityContext = ActivityContext.lookupContext(context);
+        android.os.UserManager users = context.getSystemService(android.os.UserManager.class);
+        mPitchBlackDrawer = users != null && users.isUserUnlocked()
+                && LauncherPrefs.PITCH_BLACK_DRAWER.get(context);
         mAllAppsStore = mActivityContext.getActivityComponent().getAppsStore();
         mPersonalMatcher = ItemInfoMatcher.ofCurrentOrDualUser(
                 UserCache.INSTANCE.get(context), Process.myUserHandle());
@@ -831,13 +837,24 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         mSearchUiManager.setBackgroundVisibility(bgVisible, 1 - prog);
     }
 
+    public boolean usePitchBlackDrawer() {
+        return mPitchBlackDrawer && (getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
     protected int getHeaderColor(float blendRatio) {
+        if (usePitchBlackDrawer()) {
+            return ColorUtils.setAlphaComponent(Color.BLACK, (int) (blendRatio * 255));
+        }
         return isBackgroundBlurEnabled()
                 ? ColorUtils.setAlphaComponent(mHeaderProtectionColor, (int) (blendRatio * 255))
                 : ColorUtils.blendARGB(getBackgroundColor(), mHeaderProtectionColor, blendRatio);
     }
 
     int getBackgroundColor() {
+        if (usePitchBlackDrawer()) {
+            return Color.BLACK;
+        }
         return isBackgroundBlurEnabled()
                 ? mBottomSheetBackgroundColorOverBlur
                 : mBottomSheetBackgroundColorBlurFallback;

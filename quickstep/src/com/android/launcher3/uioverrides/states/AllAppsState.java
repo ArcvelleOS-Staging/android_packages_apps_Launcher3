@@ -170,7 +170,11 @@ public class AllAppsState extends LauncherState {
             // No scrim.
             return super.getWorkspaceScrimColor(launcher);
         }
-        int backgroundColor = Themes.getAttrColor(launcher, R.attr.allAppsScrimColor);
+        // On phones the scrim also covers the status bar and the rounded drawer corners.
+        boolean pitchBlack = launcher.getDeviceProfile().getDeviceProperties().isPhone()
+                && launcher.getAppsView().usePitchBlackDrawer();
+        int backgroundColor = pitchBlack ? Color.BLACK
+                : Themes.getAttrColor(launcher, R.attr.allAppsScrimColor);
         return new ScrimColors(backgroundColor, /* foregroundColor */ Color.TRANSPARENT);
     }
 }

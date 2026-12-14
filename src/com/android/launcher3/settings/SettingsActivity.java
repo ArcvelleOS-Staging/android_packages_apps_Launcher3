@@ -162,6 +162,7 @@ public class SettingsActivity extends CollapsingToolbarBaseActivity
                 || LauncherPrefs.ALLAPPS_THEMED_ICONS.getSharedPrefKey().equals(key)
                 || LauncherPrefs.COS_APP_ANIMATIONS.getSharedPrefKey().equals(key)
                 || LauncherPrefs.TUNED_APP_ANIMATIONS.getSharedPrefKey().equals(key)
+                || LauncherPrefs.PITCH_BLACK_DRAWER.getSharedPrefKey().equals(key)
                 || LauncherPrefs.RECENTS_MEMINFO.getSharedPrefKey().equals(key)) {
             // Rebind views whose themed-drawer behavior is determined at construction time.
             LauncherAppState.setNeedsRestart();
