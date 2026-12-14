@@ -17,6 +17,8 @@
         <item>@string/icon_style_default</item>
         <item>@string/nothing_style_icons_title</item>
     </string-array>
+    <string name="pitch_black_drawer_title">Pitch black app drawer</string>
+    <string name="pitch_black_drawer_summary">Use a solid black background in dark mode</string>
     <string name="tuned_app_animations_title">Enhanced app animations</string>
     <string name="tuned_app_animations_summary">Use faster blur and a softer fade when opening and closing apps</string>
     <string name="cos_app_animations_title">ColorOS app animations</string>
