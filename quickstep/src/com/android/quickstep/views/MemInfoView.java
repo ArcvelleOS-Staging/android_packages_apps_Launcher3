@@ -46,6 +46,7 @@ import com.android.launcher3.Insettable;
 import com.android.launcher3.display.DisplayController;
 import com.android.launcher3.util.MultiValueAlpha;
 import com.android.launcher3.util.NavigationMode;
+import com.android.settingslib.development.DevelopmentSettingsEnabler;
 
 import java.util.Arrays;
 import java.util.List;
@@ -158,23 +159,27 @@ public class MemInfoView extends TextView implements Insettable {
 
     public void setListener(Context context) {
         setOnClickListener(view -> {
-            Intent intent = new Intent(Intent.ACTION_MAIN);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            intent.setClassName("com.android.settings",
-                    "com.android.settings.Settings$RunningServicesActivity");
-            try {
-                context.startActivity(intent);
-            } catch (ActivityNotFoundException e) {
-                Log.w(TAG, "Running services are not available", e);
-                try {
-                    context.startActivity(new Intent(
-                            Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                } catch (ActivityNotFoundException ignored) {
-                    // Settings is unavailable.
-                }
+            if (DevelopmentSettingsEnabler.isDevelopmentSettingsEnabled(context)
+                    && openSettings(context, new Intent(Intent.ACTION_MAIN)
+                            .setClassName("com.android.settings",
+                                    "com.android.settings.Settings$RunningServicesActivity"))) {
+                return;
+            }
+            if (!openSettings(context, new Intent("android.settings.APP_MEMORY_USAGE")
+                    .setPackage("com.android.settings"))) {
+                openSettings(context, new Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS));
             }
         });
+    }
+
+    private static boolean openSettings(Context context, Intent intent) {
+        try {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return true;
+        } catch (ActivityNotFoundException | SecurityException e) {
+            Log.w(TAG, "Unable to open " + intent, e);
+            return false;
+        }
     }
 
     // Running services counts cached processes as free in its default view.
