@@ -71,6 +71,7 @@ import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.display.DisplayController;
 import com.android.launcher3.display.LauncherDisplayInfo;
+import com.android.launcher3.qsb.AiModeButtonView;
 import com.android.launcher3.util.SafeCloseable;
 import com.android.launcher3.util.SettingsCache;
 import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity;
@@ -422,6 +423,10 @@ public class SettingsActivity extends CollapsingToolbarBaseActivity
          * will remove that preference from the list.
          */
         protected boolean initPreference(Preference preference) {
+            if (LauncherPrefs.DOCK_AI_MUSIC_SEARCH.getSharedPrefKey().equals(preference.getKey())) {
+                return Utilities.isGSAEnabled(getContext())
+                        && AiModeButtonView.getMusicSearchIntent(getContext()) != null;
+            }
             LauncherApps launcherApps = getContext().getSystemService(LauncherApps.class);
             LauncherDisplayInfo info = DisplayController.INSTANCE.get(getContext()).getInfo();
             switch (preference.getKey()) {

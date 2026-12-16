@@ -16,15 +16,14 @@
 
 package com.android.launcher3.qsb;
 
-import android.app.SearchManager;
 import android.content.Context;
 import android.content.Intent;
-import android.speech.RecognizerIntent;
 import android.util.AttributeSet;
 import android.widget.ImageView;
 
-import com.android.launcher3.Launcher;
-import com.android.launcher3.views.ActivityContext;
+import androidx.annotation.Nullable;
+
+import com.android.launcher3.Utilities;
 
 /**
  * Launches voice search from the hotseat QSB.
@@ -38,29 +37,11 @@ public class AssistantIconView extends ImageView {
     public AssistantIconView(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
         setScaleType(ScaleType.CENTER);
-        setOnClickListener(v -> launchVoiceSearch(context));
     }
 
-    private void launchVoiceSearch(Context context) {
-        String searchPackage = QsbLayout.getSearchPackage(context);
-        // Prefer standard voice-search / assistant actions; ACTION_VOICE_COMMAND routes to GSA's
-        // Bluetooth hands-free activity and fails when no BT headset is connected.
-        if (QsbLayout.launchFirstAvailable(context, searchPackage, true,
-                new Intent(RecognizerIntent.ACTION_WEB_SEARCH)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                new Intent(QsbLayout.ACTION_VOICE_ASSIST)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                new Intent(Intent.ACTION_ASSIST)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) {
-            return;
-        }
-        SearchManager manager = context.getSystemService(SearchManager.class);
-        if (manager != null && manager.getGlobalSearchActivity() != null
-                && ActivityContext.lookupContextNoThrow(context) instanceof Launcher launcher) {
-            launcher.startSearch("", false, null, true);
-            return;
-        }
-        QsbLayout.launchFirstAvailable(context, searchPackage, true,
-                new Intent(Intent.ACTION_WEB_SEARCH).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    @Nullable
+    static Intent getVoiceSearchIntent(Context context) {
+        return QsbLayout.firstAvailable(context,
+                new Intent(Intent.ACTION_VOICE_ASSIST).setPackage(Utilities.GSA_PACKAGE));
     }
 }
