@@ -14,6 +14,7 @@ import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
+import android.view.View;
 
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
@@ -28,6 +29,7 @@ public class QsbOuterDrawable extends Drawable {
     private int mOpacity = 70;
     private int mFillColor;
     private boolean mFrosted;
+    private boolean mHasEndButton;
 
     public QsbOuterDrawable(Context context) {
         mContext = context;
@@ -88,6 +90,18 @@ public class QsbOuterDrawable extends Drawable {
         }
     }
 
+    void setHasEndButton(boolean visible) {
+        if (mHasEndButton != visible) {
+            mHasEndButton = visible;
+            invalidateSelf();
+        }
+    }
+
+    @Override
+    public boolean onLayoutDirectionChanged(int layoutDirection) {
+        return mHasEndButton;
+    }
+
     @Override
     public void draw(Canvas canvas) {
         Rect bounds = getBounds();
@@ -112,12 +126,15 @@ public class QsbOuterDrawable extends Drawable {
 
         // Match bg_google_qsb_outer insets for inner search box
         int padding = mContext.getResources().getDimensionPixelSize(R.dimen.qsb_icon_padding);
-        int rightPadding = mContext.getResources().getDimensionPixelSize(R.dimen.qsb_inner_inset_end);
+        int end = mHasEndButton
+                ? mContext.getResources().getDimensionPixelSize(R.dimen.qsb_inner_inset_end)
+                : padding;
+        boolean rtl = getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
 
         Rect innerBounds = new Rect(
-                bounds.left + padding,
+                bounds.left + (rtl ? end : padding),
                 bounds.top + padding,
-                bounds.right - rightPadding,
+                bounds.right - (rtl ? padding : end),
                 bounds.bottom - padding
         );
 

@@ -17,6 +17,7 @@
 package com.android.launcher3.qsb;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.SearchManager;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
@@ -24,6 +25,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.PorterDuff;
@@ -31,9 +33,13 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.util.AttributeSet;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
+import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 
@@ -43,21 +49,18 @@ import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
 import com.android.launcher3.Reorderable;
 import com.android.launcher3.Utilities;
+import com.android.launcher3.allapps.AllAppsStore;
 import com.android.launcher3.graphics.ThemeManager;
 import com.android.launcher3.util.HorizontalInsettableView;
 import com.android.launcher3.util.MultiTranslateDelegate;
 import com.android.launcher3.views.ActivityContext;
 
-import java.util.ArrayList;
-import java.util.List;
-
 /**
  * Bottom hotseat QSB styled close to Pixel Launcher.
  */
 public class QsbLayout extends FrameLayout implements Reorderable, HorizontalInsettableView,
-        SharedPreferences.OnSharedPreferenceChangeListener {
+        SharedPreferences.OnSharedPreferenceChangeListener, AllAppsStore.OnUpdateListener {
 
-    static final String ACTION_VOICE_ASSIST = "android.intent.action.VOICE_ASSIST";
     private static final String LENS_URI = "google://lens";
     private static final String LENS_STANDALONE_PACKAGE = "com.google.ar.lens";
 
@@ -69,6 +72,8 @@ public class QsbLayout extends FrameLayout implements Reorderable, HorizontalIns
     private float mScaleForReorderBounce = 1f;
     private float mHorizontalInsets = 0f;
     private ThemeManager mThemeManager;
+    private AllAppsStore mAppsStore;
+    private boolean mGoogleEnabled;
 
     private ImageView mGIcon;
     private ImageView mMicIcon;
@@ -99,10 +104,7 @@ public class QsbLayout extends FrameLayout implements Reorderable, HorizontalIns
 
         setOnClickListener(v -> launchSearch());
 
-        updateLensButton();
         setBackground(new QsbOuterDrawable(getContext()));
-        updateAiButtonBackground();
-        updateIcons();
     }
 
     @Override
@@ -112,8 +114,11 @@ public class QsbLayout extends FrameLayout implements Reorderable, HorizontalIns
             mThemeManager.addChangeListener(mThemeChangeListener);
         }
         LauncherPrefs.getPrefs(getContext()).registerOnSharedPreferenceChangeListener(this);
-        updateLensButton();
-        updateIcons();
+        if (ActivityContext.lookupContextNoThrow(getContext()) instanceof Launcher launcher) {
+            mAppsStore = launcher.getActivityComponent().getAppsStore();
+            mAppsStore.addUpdateListener(this);
+        }
+        onAppsUpdated();
         refreshOuterBackground();
     }
 
@@ -123,6 +128,10 @@ public class QsbLayout extends FrameLayout implements Reorderable, HorizontalIns
             mThemeManager.removeChangeListener(mThemeChangeListener);
         }
         LauncherPrefs.getPrefs(getContext()).unregisterOnSharedPreferenceChangeListener(this);
+        if (mAppsStore != null) {
+            mAppsStore.removeUpdateListener(this);
+            mAppsStore = null;
+        }
         super.onDetachedFromWindow();
     }
 
@@ -136,7 +145,7 @@ public class QsbLayout extends FrameLayout implements Reorderable, HorizontalIns
     @Override
     public void onSharedPreferenceChanged(SharedPreferences prefs, String key) {
         if (LauncherPrefs.DOCK_AI_MUSIC_SEARCH.getSharedPrefKey().equals(key)) {
-            updateIcons();
+            onAppsUpdated();
         } else if (LauncherPrefs.QSB_OUTER_OPACITY.getSharedPrefKey().equals(key)) {
             refreshOuterBackground();
         }
@@ -184,9 +193,9 @@ public class QsbLayout extends FrameLayout implements Reorderable, HorizontalIns
                     : android.R.color.system_neutral1_900);
         }
         if (mGIcon != null) {
-            mGIcon.setImageResource(themedIconsEnabled
-                    ? R.drawable.ic_super_g_themed
-                    : R.drawable.ic_super_g_color);
+            mGIcon.setImageResource(!mGoogleEnabled ? R.drawable.ic_allapps_search
+                    : themedIconsEnabled ? R.drawable.ic_super_g_themed
+                            : R.drawable.ic_super_g_color);
             applyMonoTint(mGIcon, monoForeground);
         }
         if (mMicIcon != null) {
@@ -203,6 +212,8 @@ public class QsbLayout extends FrameLayout implements Reorderable, HorizontalIns
         }
         if (mAiModeButton != null) {
             boolean isMusicSearch = Utilities.isAiMusicSearchEnabled(getContext());
+            mAiModeButton.setContentDescription(getContext().getString(isMusicSearch
+                    ? R.string.dock_ai_music_search_title : R.string.label_ai_mode));
             if (themedIconsEnabled) {
                 mAiModeButton.setImageResource(isMusicSearch
                         ? R.drawable.ic_music_themed
@@ -224,165 +235,156 @@ public class QsbLayout extends FrameLayout implements Reorderable, HorizontalIns
         }
     }
 
-    private void updateLensButton() {
-        if (mLensIcon == null) {
-            return;
+    @Override
+    public void onAppsUpdated() {
+        Context context = getContext();
+        mGoogleEnabled = Utilities.isGSAEnabled(context)
+                && firstAvailable(context, new Intent(Intent.ACTION_WEB_SEARCH)
+                        .setPackage(Utilities.GSA_PACKAGE)) != null;
+        bindAction(mMicIcon, mGoogleEnabled ? AssistantIconView.getVoiceSearchIntent(context) : null);
+        bindAction(mLensIcon, mGoogleEnabled ? getLensIntent(context) : null);
+        bindAction(mAiModeButton, mGoogleEnabled ? AiModeButtonView.getSearchIntent(context) : null);
+        if (getBackground() instanceof QsbOuterDrawable outer) {
+            outer.setHasEndButton(mAiModeButton != null && mAiModeButton.getVisibility() == VISIBLE);
         }
-        boolean hasLens = !getResolvableLensIntents(getContext()).isEmpty();
-        mLensIcon.setVisibility(hasLens ? VISIBLE : GONE);
-        mLensIcon.setOnClickListener(hasLens ? v -> launchLens() : null);
-    }
-
-    private void launchLens() {
-        Activity activity = ActivityContext.lookupContextNoThrow(getContext()) instanceof Activity a
-                ? a
-                : null;
-        for (Intent intent : getResolvableLensIntents(getContext())) {
-            try {
-                if ((intent.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK) == 0
-                        && activity != null) {
-                    // LensExportedActivity requires a non-empty calling package and result token.
-                    activity.startActivityForResult(
-                            intent, LauncherConstants.ActivityCodes.REQUEST_LENS);
-                    return;
-                }
-                Intent launchIntent = new Intent(intent);
-                if (activity == null) {
-                    launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                }
-                getContext().startActivity(launchIntent);
-                return;
-            } catch (ActivityNotFoundException | SecurityException ignored) {
-                // Try the next Lens entry point.
-            }
-        }
-        launchSearch();
-    }
-
-    private void launchSearch() {
-        SearchManager manager = getContext().getSystemService(SearchManager.class);
-        if (manager != null && manager.getGlobalSearchActivity() != null) {
-            Launcher.getLauncher(getContext()).startSearch("", false, null, true);
-        } else {
-            Intent search = new Intent(Intent.ACTION_WEB_SEARCH)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            String searchPackage = getSearchPackage(getContext());
-            if (searchPackage != null) {
-                search.setPackage(searchPackage);
-            }
-            launchSafely(search);
-        }
-    }
-
-    private void launchSafely(Intent intent) {
-        try {
-            getContext().startActivity(intent);
-            return;
-        } catch (ActivityNotFoundException | SecurityException ignored) {
-        }
-        // Fallback: try generic ACTION_WEB_SEARCH for vanilla/microG search providers.
-        if (launchFirstAvailable(getContext(), null, false,
-                new Intent(Intent.ACTION_WEB_SEARCH).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                new Intent(Intent.ACTION_ASSIST).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) {
-            return;
-        }
-        // Last fallback: open the configured search package directly if available.
-        String searchPackage = getSearchPackage(getContext());
-        if (searchPackage != null) {
-            try {
-                Intent launch = getContext().getPackageManager()
-                        .getLaunchIntentForPackage(searchPackage);
-                if (launch != null) {
-                    getContext().startActivity(launch);
-                    return;
-                }
-            } catch (ActivityNotFoundException | SecurityException ignored) {
-            }
-        }
-        if (ActivityContext.lookupContextNoThrow(getContext()) instanceof Launcher launcher) {
-            launcher.startSearch("", false, null, true);
-        }
-    }
-
-    static boolean launchFirstAvailable(
-            Context context,
-            @Nullable String preferredPackage,
-            boolean allowUnscopedFallback,
-            Intent... templates) {
-        if (preferredPackage != null && tryLaunchTemplates(context, preferredPackage, templates)) {
-            return true;
-        }
-        if (preferredPackage == null || allowUnscopedFallback) {
-            return tryLaunchTemplates(context, null, templates);
-        }
-        return false;
-    }
-
-    private static boolean tryLaunchTemplates(
-            Context context, @Nullable String targetPackage, Intent... templates) {
-        PackageManager pm = context.getPackageManager();
-        for (Intent template : templates) {
-            Intent candidate = new Intent(template);
-            if (targetPackage != null) {
-                candidate.setPackage(targetPackage);
-            }
-            if (candidate.resolveActivity(pm) == null) {
-                continue;
-            }
-            try {
-                context.startActivity(candidate);
-                return true;
-            } catch (ActivityNotFoundException | SecurityException ignored) {
-                // Try the next entry point.
-            }
-        }
-        return false;
-    }
-
-    private static List<Intent> getResolvableLensIntents(Context context) {
-        PackageManager pm = context.getPackageManager();
-        List<Intent> resolved = new ArrayList<>();
-
-        // Primary on GMS/microG with Google App: launch Lens component without NEW_TASK so
-        // startActivityForResult preserves calling package for LensExportedActivity.
-        Intent gsaLens = new Intent(Intent.ACTION_MAIN)
-                .setComponent(new ComponentName(
-                        Utilities.GSA_PACKAGE,
-                        Utilities.LENS_ACTIVITY))
-                .putExtra("LensHomescreenShortcut", true);
-        if (gsaLens.resolveActivity(pm) != null) {
-            resolved.add(gsaLens);
-        }
-
-        // Secondary: standalone Google Lens app if installed (works even without GSA).
-        Intent standaloneLens = pm.getLaunchIntentForPackage(LENS_STANDALONE_PACKAGE);
-        if (standaloneLens != null) {
-            resolved.add(standaloneLens);
-        }
-
-        // Tertiary: google://lens URI on GSA (for Result) or any vanilla/microG handler.
-        if (Utilities.isGSAEnabled(context)) {
-            Intent gsaUri = new Intent(Intent.ACTION_VIEW, Uri.parse(LENS_URI))
-                    .setPackage(Utilities.GSA_PACKAGE);
-            if (gsaUri.resolveActivity(pm) != null) {
-                resolved.add(gsaUri);
-            }
-        }
-        Intent genericUri = new Intent(Intent.ACTION_VIEW, Uri.parse(LENS_URI))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        if (genericUri.resolveActivity(pm) != null) {
-            resolved.add(genericUri);
-        }
-
-        return resolved;
+        updateIcons();
     }
 
     @Nullable
-    public static String getSearchPackage(Context context) {
-        if (Utilities.isGSAEnabled(context)) {
-            return Utilities.GSA_PACKAGE;
+    private static Intent getLensIntent(Context context) {
+        // The direct Lens activity can resolve but finish with an eligibility error.
+        Intent lens = firstAvailable(context,
+                new Intent(Intent.ACTION_VIEW, Uri.parse("googleapp://lens"))
+                        .addCategory(Intent.CATEGORY_BROWSABLE)
+                        .setPackage(Utilities.GSA_PACKAGE),
+                new Intent(Intent.ACTION_VIEW, Uri.parse(LENS_URI))
+                        .setPackage(Utilities.GSA_PACKAGE)
+                        .putExtra("LensHomescreenShortcut", true));
+        if (lens != null) {
+            return lens;
+        }
+        return context.getPackageManager().getLaunchIntentForPackage(LENS_STANDALONE_PACKAGE);
+    }
+
+    private void bindAction(ImageView button, @Nullable Intent intent) {
+        if (button == null) {
+            return;
+        }
+        button.setVisibility(intent == null ? GONE : VISIBLE);
+        button.setOnClickListener(intent == null ? null : v -> {
+            if (!launch(intent)) {
+                // The provider may have been removed since the last app list update.
+                onAppsUpdated();
+            }
+        });
+    }
+
+    @Nullable
+    static Intent firstAvailable(Context context, Intent... candidates) {
+        PackageManager pm = context.getPackageManager();
+        for (Intent intent : candidates) {
+            ResolveInfo result = pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY);
+            if (result == null || result.activityInfo == null || !result.activityInfo.exported) {
+                continue;
+            }
+            String permission = result.activityInfo.permission;
+            if (permission == null
+                    || context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) {
+                return intent;
+            }
         }
         return null;
+    }
+
+    private boolean launch(Intent intent) {
+        Context context = getContext();
+        try {
+            if (LENS_URI.equals(intent.getDataString())
+                    && ActivityContext.lookupContextNoThrow(context) instanceof Activity activity) {
+                // Lens requires the caller identity and a result token.
+                activity.startActivityForResult(new Intent(intent),
+                        LauncherConstants.ActivityCodes.REQUEST_LENS);
+            } else {
+                context.startActivity(new Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            }
+            return true;
+        } catch (ActivityNotFoundException | SecurityException ignored) {
+            return false;
+        }
+    }
+
+    private void launchSearch() {
+        Context context = getContext();
+        if (mGoogleEnabled) {
+            SearchManager manager = context.getSystemService(SearchManager.class);
+            ComponentName provider = manager == null ? null : manager.getGlobalSearchActivity();
+            if (provider != null && Utilities.GSA_PACKAGE.equals(provider.getPackageName())
+                    && launch(new Intent(SearchManager.INTENT_ACTION_GLOBAL_SEARCH)
+                            .setComponent(provider))) {
+                return;
+            }
+            if (launch(new Intent(Intent.ACTION_WEB_SEARCH).setPackage(Utilities.GSA_PACKAGE))) {
+                return;
+            }
+            onAppsUpdated();
+        }
+        showBrowserSearch();
+    }
+
+    private void showBrowserSearch() {
+        if (!(ActivityContext.lookupContextNoThrow(getContext()) instanceof Activity activity)) {
+            return;
+        }
+        EditText input = new EditText(activity);
+        input.setSingleLine();
+        input.setHint(R.string.label_search);
+        input.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        int inset = getResources().getDimensionPixelSize(R.dimen.qsb_g_icon_marginStart);
+        AlertDialog dialog = new AlertDialog.Builder(activity)
+                .setView(input, inset, inset, inset, 0)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.label_search, null)
+                .create();
+        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+        input.requestFocus();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String query = input.getText().toString().trim();
+            if (!query.isEmpty() && searchInBrowser(query)) {
+                dialog.dismiss();
+            }
+        });
+        input.setOnEditorActionListener((v, action, event) ->
+                (action == EditorInfo.IME_ACTION_SEARCH || action == EditorInfo.IME_NULL)
+                        && dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
+    }
+
+    private boolean searchInBrowser(String query) {
+        // Resolve a neutral web URL so an app link cannot take over the search.
+        Intent web = new Intent(Intent.ACTION_VIEW, Uri.parse("https://example.invalid/"))
+                .addCategory(Intent.CATEGORY_BROWSABLE);
+        ResolveInfo result = getContext().getPackageManager().resolveActivity(
+                web, PackageManager.MATCH_DEFAULT_ONLY);
+        String browser = result != null && result.activityInfo != null && result.handleAllWebDataURI
+                ? result.activityInfo.packageName : null;
+        // Let the browser use its configured search engine when it supports web search.
+        if (browser != null && launch(new Intent(Intent.ACTION_WEB_SEARCH)
+                .setPackage(browser).putExtra(SearchManager.QUERY, query))) {
+            return true;
+        }
+        Uri url = Uri.parse("https://duckduckgo.com/").buildUpon()
+                .appendQueryParameter("q", query).build();
+        Intent fallback = new Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE);
+        if (browser == null) {
+            fallback.setSelector(web);
+        } else {
+            fallback.setPackage(browser);
+        }
+        if (launch(fallback)) {
+            return true;
+        }
+        Toast.makeText(getContext(), R.string.activity_not_found, Toast.LENGTH_SHORT).show();
+        return false;
     }
 
     @Override
