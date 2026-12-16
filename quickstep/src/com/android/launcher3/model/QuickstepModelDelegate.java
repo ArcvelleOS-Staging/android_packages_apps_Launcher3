@@ -15,6 +15,8 @@
  */
 package com.android.launcher3.model;
 
+import static android.Manifest.permission.REGISTER_STATS_PULL_ATOM;
+import static android.content.pm.PackageManager.PERMISSION_GRANTED;
 import static android.text.format.DateUtils.DAY_IN_MILLIS;
 import static android.text.format.DateUtils.formatElapsedTime;
 
@@ -104,8 +106,9 @@ public class QuickstepModelDelegate extends ModelDelegate {
 
         // Only register for launcher snapshot logging if this is the primary ModelDelegate
         // instance, as there will be additional instances that may be destroyed at any time.
-        mStatsManager = TextUtils.isEmpty(dbFileName)
-                ? null : context.getSystemService(StatsManager.class);
+        mStatsManager = !TextUtils.isEmpty(dbFileName)
+                && context.checkSelfPermission(REGISTER_STATS_PULL_ATOM) == PERMISSION_GRANTED
+                ? context.getSystemService(StatsManager.class) : null;
     }
 
     @Override
@@ -174,10 +177,7 @@ public class QuickstepModelDelegate extends ModelDelegate {
      * Registers a callback to log launcher workspace layout using Statsd pulled atom.
      */
     private void registerSnapshotLoggingCallback() {
-        if (mStatsManager == null) {
-            Log.d(TAG, "Skipping snapshot logging");
-        }
-        if (!mActive) return;
+        if (!mActive || mStatsManager == null) return;
 
         try {
             mStatsManager.setPullAtomCallback(
