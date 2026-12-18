@@ -61,7 +61,6 @@ import com.android.launcher3.views.ActivityContext;
 public class QsbLayout extends FrameLayout implements Reorderable, HorizontalInsettableView,
         SharedPreferences.OnSharedPreferenceChangeListener, AllAppsStore.OnUpdateListener {
 
-    private static final String LENS_URI = "google://lens";
     private static final String LENS_STANDALONE_PACKAGE = "com.google.ar.lens";
 
     private final MultiTranslateDelegate mTranslateDelegate = new MultiTranslateDelegate(this);
@@ -252,18 +251,20 @@ public class QsbLayout extends FrameLayout implements Reorderable, HorizontalIns
 
     @Nullable
     private static Intent getLensIntent(Context context) {
-        // The direct Lens activity can resolve but finish with an eligibility error.
-        Intent lens = firstAvailable(context,
+        Intent standalone = context.getPackageManager().getLaunchIntentForPackage(
+                LENS_STANDALONE_PACKAGE);
+        if (standalone != null && firstAvailable(context, standalone) != null) {
+            return standalone;
+        }
+        // Use the exported home screen shortcut. Older Google app builds use a URI handler.
+        Intent shortcut = new Intent(Intent.ACTION_VIEW, Uri.parse(Utilities.LENS_URI))
+                .putExtra("LensHomescreenShortcut", true);
+        return firstAvailable(context,
+                new Intent(shortcut).setClassName(Utilities.GSA_PACKAGE, Utilities.LENS_ACTIVITY),
+                shortcut.setPackage(Utilities.GSA_PACKAGE),
                 new Intent(Intent.ACTION_VIEW, Uri.parse("googleapp://lens"))
                         .addCategory(Intent.CATEGORY_BROWSABLE)
-                        .setPackage(Utilities.GSA_PACKAGE),
-                new Intent(Intent.ACTION_VIEW, Uri.parse(LENS_URI))
-                        .setPackage(Utilities.GSA_PACKAGE)
-                        .putExtra("LensHomescreenShortcut", true));
-        if (lens != null) {
-            return lens;
-        }
-        return context.getPackageManager().getLaunchIntentForPackage(LENS_STANDALONE_PACKAGE);
+                        .setPackage(Utilities.GSA_PACKAGE));
     }
 
     private void bindAction(ImageView button, @Nullable Intent intent) {
@@ -299,7 +300,7 @@ public class QsbLayout extends FrameLayout implements Reorderable, HorizontalIns
     private boolean launch(Intent intent) {
         Context context = getContext();
         try {
-            if (LENS_URI.equals(intent.getDataString())
+            if (Utilities.LENS_URI.equals(intent.getDataString())
                     && ActivityContext.lookupContextNoThrow(context) instanceof Activity activity) {
                 // Lens requires the caller identity and a result token.
                 activity.startActivityForResult(new Intent(intent),
