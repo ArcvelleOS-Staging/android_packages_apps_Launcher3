@@ -351,6 +351,9 @@ public class SettingsActivity extends CollapsingToolbarBaseActivity
                 PreferenceScreen screen, String targetKey) {
             for (int i = 0; i < parent.getPreferenceCount(); i++) {
                 Preference pref = parent.getPreference(i);
+                if (targetKey.equals(pref.getKey())) {
+                    return screen;
+                }
                 if (pref instanceof PreferenceGroup) {
                     PreferenceScreen foundKey = findParentPreference((PreferenceGroup) pref,
                             pref instanceof PreferenceScreen ? (PreferenceScreen) pref : screen,
@@ -358,8 +361,6 @@ public class SettingsActivity extends CollapsingToolbarBaseActivity
                     if (foundKey != null) {
                         return foundKey;
                     }
-                } else if (pref.getKey() != null && pref.getKey().equals(targetKey)) {
-                    return screen;
                 }
             }
             return null;

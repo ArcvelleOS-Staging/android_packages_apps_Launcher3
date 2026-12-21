@@ -18,29 +18,11 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:launcher="http://schemas.android.com/apk/res-auto">
 
-    <androidx.preference.PreferenceCategory
+    <PreferenceScreen
         android:key="home_category"
-        android:title="@string/category_home">
-
-        <SwitchPreferenceCompat
-            android:defaultValue="false"
-            android:key="pref_sleep_gesture"
-            android:persistent="true"
-            android:title="@string/pref_sleep_gesture_title"
-            android:summary="@string/pref_sleep_gesture_summary" />
-
-        <SwitchPreferenceCompat
-            android:key="pref_hide_top_shadow"
-            android:title="@string/hide_top_shadow_title"
-            android:summary="@string/hide_top_shadow_summary"
-            android:defaultValue="false"
-            android:persistent="true" />
-
-        <SwitchPreferenceCompat
-            android:key="pref_desktop_show_labels"
-            android:title="@string/desktop_show_labels"
-            android:defaultValue="true"
-            android:persistent="true" />
+        android:title="@string/category_home"
+        android:summary="@string/home_layout_summary"
+        launcher:iconSpaceReserved="false">
 
         <SwitchPreferenceCompat
             android:defaultValue="false"
@@ -60,50 +42,17 @@
             launcher:logIdOff="614" />
 
         <SwitchPreferenceCompat
-            android:key="pref_hotseat_suggestions"
-            android:title="@string/pref_suggestions_title"
-            android:summary="@string/pref_hotseat_suggestions_summary"
+            android:key="pref_desktop_show_labels"
+            android:title="@string/desktop_show_labels"
             android:defaultValue="true"
             android:persistent="true" />
 
         <SwitchPreferenceCompat
-            android:key="pref_show_hotseat_bg"
-            android:title="@string/hotseat_background_title"
-            android:summary="@string/hotseat_background_summary"
+            android:key="pref_hide_top_shadow"
+            android:title="@string/hide_top_shadow_title"
+            android:summary="@string/hide_top_shadow_summary"
             android:defaultValue="false"
             android:persistent="true" />
-
-        <SwitchPreferenceCompat
-            android:key="pref_hotseat_blur"
-            android:title="@string/hotseat_blur_title"
-            android:summary="@string/hotseat_blur_summary"
-            android:defaultValue="true"
-            android:dependency="pref_show_hotseat_bg"
-            android:persistent="true" />
-
-        <co.aospa.framework.preference.CustomSeekBarPreference
-            android:key="pref_blur_depth"
-            android:title="@string/hotseat_blur_depth_title"
-            android:summary="@string/hotseat_blur_depth_summary"
-            android:dependency="pref_hotseat_blur"
-            android:persistent="true"
-            android:max="100"
-            android:defaultValue="30"
-            launcher:min="0"
-            launcher:interval="5"
-            launcher:units="" />
-
-        <co.aospa.framework.preference.CustomSeekBarPreference
-            android:key="pref_hotseat_opacity"
-            android:title="@string/hotseat_opacity_title"
-            android:summary="@string/hotseat_opacity_summary"
-            android:dependency="pref_show_hotseat_bg"
-            android:persistent="true"
-            android:max="100"
-            android:defaultValue="40"
-            launcher:min="0"
-            launcher:interval="5"
-            launcher:units="%" />
 
         <SwitchPreferenceCompat
             android:key="pref_force_widget_resize"
@@ -113,17 +62,121 @@
             android:persistent="true" />
 
         <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="pref_sleep_gesture"
+            android:persistent="true"
+            android:title="@string/pref_sleep_gesture_title"
+            android:summary="@string/pref_sleep_gesture_summary" />
+    </PreferenceScreen>
+
+    <PreferenceScreen
+        android:key="google_category"
+        android:title="@string/dock_search_title"
+        android:summary="@string/dock_search_summary"
+        launcher:iconSpaceReserved="false">
+
+        <PreferenceCategory
+            android:key="dock_background_category"
+            android:title="@string/dock_title"
+            launcher:iconSpaceReserved="false">
+
+            <SwitchPreferenceCompat
+                android:key="pref_hotseat_suggestions"
+                android:title="@string/pref_suggestions_title"
+                android:summary="@string/pref_hotseat_suggestions_summary"
+                android:defaultValue="true"
+                android:persistent="true" />
+
+            <SwitchPreferenceCompat
+                android:key="pref_show_hotseat_bg"
+                android:title="@string/hotseat_background_title"
+                android:summary="@string/hotseat_background_summary"
+                android:defaultValue="false"
+                android:persistent="true" />
+
+            <SwitchPreferenceCompat
+                android:key="pref_hotseat_blur"
+                android:title="@string/hotseat_blur_title"
+                android:summary="@string/hotseat_blur_summary"
+                android:defaultValue="true"
+                android:dependency="pref_show_hotseat_bg"
+                android:persistent="true" />
+
+            <co.aospa.framework.preference.CustomSeekBarPreference
+                android:key="pref_blur_depth"
+                android:title="@string/hotseat_blur_depth_title"
+                android:summary="@string/hotseat_blur_depth_summary"
+                android:dependency="pref_hotseat_blur"
+                android:persistent="true"
+                android:max="100"
+                android:defaultValue="30"
+                launcher:min="0"
+                launcher:interval="5"
+                launcher:units="" />
+
+            <co.aospa.framework.preference.CustomSeekBarPreference
+                android:key="pref_hotseat_opacity"
+                android:title="@string/hotseat_opacity_title"
+                android:summary="@string/hotseat_opacity_summary"
+                android:dependency="pref_show_hotseat_bg"
+                android:persistent="true"
+                android:max="100"
+                android:defaultValue="40"
+                launcher:min="0"
+                launcher:interval="5"
+                launcher:units="%" />
+        </PreferenceCategory>
+
+        <PreferenceCategory
+            android:key="dock_search_category"
+            android:title="@string/category_search_feed"
+            launcher:iconSpaceReserved="false">
+
+            <SwitchPreferenceCompat
+                android:key="pref_show_hotseat_qsb"
+                android:title="@string/pref_show_hotseat_qsb_title"
+                android:summary="@string/pref_show_hotseat_qsb_summary"
+                android:defaultValue="true"
+                android:persistent="true" />
+
+            <SwitchPreferenceCompat
+                android:key="pref_dock_ai_music_search"
+                android:title="@string/dock_ai_music_search_title"
+                android:summary="@string/dock_ai_music_search_summary"
+                android:dependency="pref_show_hotseat_qsb"
+                android:defaultValue="false"
+                android:persistent="true" />
+
+            <co.aospa.framework.preference.CustomSeekBarPreference
+                android:key="pref_qsb_outer_opacity"
+                android:title="@string/qsb_outer_opacity_title"
+                android:summary="@string/qsb_outer_opacity_summary"
+                android:dependency="pref_show_hotseat_qsb"
+                android:persistent="true"
+                android:max="100"
+                android:defaultValue="70"
+                launcher:min="0"
+                launcher:interval="5"
+                launcher:units="%" />
+
+            <SwitchPreferenceCompat
+                android:defaultValue="true"
+                android:key="pref_enable_minus_one"
+                android:summary="@string/pref_show_google_now_summary"
+                android:title="@string/title_show_google_app" />
+        </PreferenceCategory>
+    </PreferenceScreen>
+
+    <PreferenceScreen
+        android:key="smartspace_category"
+        android:title="@string/show_smartspace_title"
+        android:summary="@string/home_smartspace_summary"
+        launcher:iconSpaceReserved="false">
+
+        <SwitchPreferenceCompat
             android:key="pref_show_smartspace"
             android:title="@string/show_smartspace_title"
             android:summary="@string/show_smartspace_summary"
-            android:defaultValue="false"
-            android:persistent="true" />
-
-        <SwitchPreferenceCompat
-            android:key="pref_at_a_glance_black"
-            android:title="@string/at_a_glance_black_title"
-            android:summary="@string/at_a_glance_black_summary"
-            android:dependency="pref_show_smartspace"
             android:defaultValue="false"
             android:persistent="true" />
 
@@ -142,50 +195,65 @@
             android:dependency="pref_show_smartspace"
             android:persistent="true"
             launcher:iconSpaceReserved="false" />
-    </androidx.preference.PreferenceCategory>
-
-    <androidx.preference.PreferenceCategory
-        android:key="google_category"
-        android:title="@string/category_search_feed">
 
         <SwitchPreferenceCompat
-            android:key="pref_show_hotseat_qsb"
-            android:title="@string/pref_show_hotseat_qsb_title"
-            android:summary="@string/pref_show_hotseat_qsb_summary"
-            android:defaultValue="true"
-            android:persistent="true" />
-
-        <SwitchPreferenceCompat
-            android:key="pref_dock_ai_music_search"
-            android:title="@string/dock_ai_music_search_title"
-            android:summary="@string/dock_ai_music_search_summary"
-            android:dependency="pref_show_hotseat_qsb"
+            android:key="pref_at_a_glance_black"
+            android:title="@string/at_a_glance_black_title"
+            android:summary="@string/at_a_glance_black_summary"
+            android:dependency="pref_show_smartspace"
             android:defaultValue="false"
             android:persistent="true" />
+    </PreferenceScreen>
+
+    <PreferenceScreen
+        android:key="icon_category"
+        android:title="@string/category_icon"
+        android:summary="@string/home_icons_summary"
+        launcher:iconSpaceReserved="false">
+
+        <Preference
+            android:key="pref_icon_pack"
+            android:title="@string/icon_style_and_pack_title" />
 
         <co.aospa.framework.preference.CustomSeekBarPreference
-            android:key="pref_qsb_outer_opacity"
-            android:title="@string/qsb_outer_opacity_title"
-            android:summary="@string/qsb_outer_opacity_summary"
-            android:dependency="pref_show_hotseat_qsb"
+            android:key="pref_icon_size"
+            android:title="@string/icon_size_title"
             android:persistent="true"
-            android:max="100"
-            android:defaultValue="70"
-            launcher:min="0"
+            android:max="150"
+            launcher:min="50"
             launcher:interval="5"
-            launcher:units="%" />
+            launcher:units="%"
+            android:defaultValue="100" />
+
+        <co.aospa.framework.preference.CustomSeekBarPreference
+            android:key="pref_font_size"
+            android:title="@string/font_size_title"
+            android:persistent="true"
+            android:max="150"
+            launcher:min="50"
+            launcher:interval="5"
+            launcher:units="%"
+            android:defaultValue="100" />
+
+        <com.android.launcher3.settings.NotificationDotsPreference
+            android:key="pref_icon_badging"
+            android:title="@string/notification_dots_title"
+            android:persistent="false"
+            android:widgetLayout="@layout/notification_pref_warning" />
 
         <SwitchPreferenceCompat
-            android:defaultValue="true"
-            android:key="pref_enable_minus_one"
-            android:summary="@string/pref_show_google_now_summary"
-            android:title="@string/title_show_google_app" />
+            android:key="pref_notification_badge_count"
+            android:title="@string/notification_badge_count_title"
+            android:summary="@string/notification_badge_count_desc"
+            android:persistent="true"
+            android:defaultValue="false" />
+    </PreferenceScreen>
 
-    </androidx.preference.PreferenceCategory>
-
-    <androidx.preference.PreferenceCategory
+    <PreferenceScreen
         android:key="allapps_category"
-        android:title="@string/category_allapps">
+        android:title="@string/category_allapps"
+        android:summary="@string/home_drawer_summary"
+        launcher:iconSpaceReserved="false">
 
         <SwitchPreferenceCompat
             android:key="pref_pitch_black_drawer"
@@ -220,86 +288,13 @@
             android:summary="@string/drawer_open_keyboard_summary"
             android:defaultValue="false"
             android:persistent="true" />
+    </PreferenceScreen>
 
-    </androidx.preference.PreferenceCategory>
-
-    <androidx.preference.PreferenceCategory
-        android:key="icon_category"
-        android:title="@string/category_icon">
-
-        <Preference
-            android:key="pref_icon_pack"
-            android:title="@string/icon_style_and_pack_title" />
-
-        <com.android.launcher3.settings.NotificationDotsPreference
-            android:key="pref_icon_badging"
-            android:title="@string/notification_dots_title"
-            android:persistent="false"
-            android:widgetLayout="@layout/notification_pref_warning" />
-
-        <SwitchPreferenceCompat
-            android:key="pref_notification_badge_count"
-            android:title="@string/notification_badge_count_title"
-            android:summary="@string/notification_badge_count_desc"
-            android:persistent="true"
-            android:defaultValue="false" />
-
-        <co.aospa.framework.preference.CustomSeekBarPreference
-            android:key="pref_icon_size"
-            android:title="@string/icon_size_title"
-            android:persistent="true"
-            android:max="150"
-            launcher:min="50"
-            launcher:interval="5"
-            launcher:units="%"
-            android:defaultValue="100" />
-
-        <co.aospa.framework.preference.CustomSeekBarPreference
-            android:key="pref_font_size"
-            android:title="@string/font_size_title"
-            android:persistent="true"
-            android:max="150"
-            launcher:min="50"
-            launcher:interval="5"
-            launcher:units="%"
-            android:defaultValue="100" />
-
-    </androidx.preference.PreferenceCategory>
-
-    <androidx.preference.PreferenceCategory
-        android:key="motion_category"
-        android:title="@string/misc_motion_title">
-        <PreferenceScreen
-            android:key="miscellaneous_settings"
-            android:title="@string/misc_settings_title"
-            android:summary="@string/misc_settings_summary"
-            launcher:iconSpaceReserved="false">
-            <SwitchPreferenceCompat
-                android:key="pref_cos_app_animations"
-                android:title="@string/cos_app_animations_title"
-                android:summary="@string/cos_app_animations_summary"
-                android:defaultValue="false"
-                android:disableDependentsState="true"
-                android:persistent="true" />
-
-            <SwitchPreferenceCompat
-                android:key="pref_tuned_app_animations"
-                android:title="@string/tuned_app_animations_title"
-                android:summary="@string/tuned_app_animations_summary"
-                android:dependency="pref_cos_app_animations"
-                android:defaultValue="false"
-                android:persistent="true" />
-
-            <Preference
-                android:key="pref_overscroll_settings"
-                android:title="@string/overscroll_settings_title"
-                android:summary="@string/overscroll_settings_summary" />
-        </PreferenceScreen>
-    </androidx.preference.PreferenceCategory>
-
-    <androidx.preference.PreferenceCategory
+    <PreferenceScreen
         android:key="recents_category"
-        android:title="@string/category_recents">
+        android:title="@string/category_recents"
+        android:summary="@string/home_recent_apps_summary"
+        launcher:iconSpaceReserved="false">
 
         <SwitchPreferenceCompat
             android:key="pref_recents_screenshot"
@@ -331,13 +326,37 @@
             android:summary="@string/swipe_down_to_lock_summary"
             android:defaultValue="false"
             android:persistent="true" />
-    </androidx.preference.PreferenceCategory>
+    </PreferenceScreen>
 
-    <androidx.preference.PreferenceCategory
-        android:key="security_category"
-        android:title="@string/category_security">
+    <PreferenceScreen
+        android:key="miscellaneous_settings"
+        android:title="@string/misc_settings_title"
+        android:summary="@string/misc_settings_summary"
+        launcher:iconSpaceReserved="false">
+        <SwitchPreferenceCompat
+            android:key="pref_cos_app_animations"
+            android:title="@string/cos_app_animations_title"
+            android:summary="@string/cos_app_animations_summary"
+            android:defaultValue="false"
+            android:disableDependentsState="true"
+            android:persistent="true" />
+
+        <SwitchPreferenceCompat
+            android:key="pref_tuned_app_animations"
+            android:title="@string/tuned_app_animations_title"
+            android:summary="@string/tuned_app_animations_summary"
+            android:dependency="pref_cos_app_animations"
+            android:defaultValue="false"
+            android:persistent="true" />
+
         <Preference
-            android:key="pref_trust_apps"
-            android:title="@string/trust_apps_manager_name" />
-    </androidx.preference.PreferenceCategory>
+            android:key="pref_overscroll_settings"
+            android:title="@string/overscroll_settings_title"
+            android:summary="@string/overscroll_settings_summary" />
+    </PreferenceScreen>
+
+    <Preference
+        android:key="pref_trust_apps"
+        android:title="@string/trust_apps_manager_name"
+        launcher:iconSpaceReserved="false" />
 </androidx.preference.PreferenceScreen>

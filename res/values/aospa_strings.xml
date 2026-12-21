@@ -64,6 +64,15 @@
     <string name="meminfo_text">%1$s of %2$s RAM free</string>
 
     <!-- Settings categories -->
+    <string name="home_layout_summary">Layout, labels, widgets and gestures</string>
+    <string name="dock_search_title">Dock and search</string>
+    <string name="dock_search_summary">App suggestions, dock background and search bar</string>
+    <string name="dock_title">Dock</string>
+    <string name="home_smartspace_summary">Cards, weather and text color</string>
+    <string name="home_icons_summary">Icon packs, sizes and notification badges</string>
+    <string name="home_drawer_summary">Appearance, suggestions and keyboard</string>
+    <string name="home_recent_apps_summary">Overview actions, memory usage and task locking</string>
+
     <string name="category_home">Home screen</string>
     <string name="category_search_feed">Search &amp; feed</string>
     <string name="category_allapps">App drawer</string>
