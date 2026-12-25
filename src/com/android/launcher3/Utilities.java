@@ -73,6 +73,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
+import com.android.internal.util.lunaris.OmniJawsClient;
 import com.android.launcher3.deviceprofile.DeviceProperties;
 import com.android.launcher3.R;
 import com.android.launcher3.graphics.ThemeManager;
@@ -983,6 +984,12 @@ public final class Utilities {
         } catch (PackageManager.NameNotFoundException e) {
             return false;
         }
+    }
+
+    /** Only vanilla products that bundle the enabled OmniJaws system app offer it. */
+    public static boolean isOmniJawsAvailable(Context context) {
+        return getSystemProperty("ro.com.google.gmsversion", "").isEmpty()
+                && OmniJawsClient.get().isOmniJawsServiceInstalled(context);
     }
 
     public static boolean isGSAEnabled(Context context) {

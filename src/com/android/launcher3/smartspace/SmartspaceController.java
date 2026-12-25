@@ -41,6 +41,7 @@ import android.widget.Toast;
 import com.android.internal.util.lunaris.OmniJawsClient;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
+import com.android.launcher3.Utilities;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -260,20 +261,16 @@ final class SmartspaceController {
         publish();
         if (!mActive || !SmartspaceEvent.WEATHER.isEnabled(mContext)) return;
         String provider = LauncherPrefs.SMARTSPACE_WEATHER_PROVIDER.get(mContext);
-        if ("seraphix".equals(provider)) {
+        // Ignore a restored vanilla choice on GApps. Auto uses the bundled vanilla provider.
+        if ("seraphix".equals(provider) || !startOmniJawsWeather()) {
             startSeraphixWeather();
-        } else if ("omnijaws".equals(provider)) {
-            if (!startOmniJawsWeather()) startSeraphixWeather();
-        } else {
-            // auto: prefer Google Smartspace, fall back to OmniJaws
-            if (!startSeraphixWeather()) startOmniJawsWeather();
         }
     }
 
     private boolean startOmniJawsWeather() {
+        if (!Utilities.isOmniJawsAvailable(mContext)) return false;
         OmniJawsClient client = new OmniJawsClient();
         try {
-            if (!client.isOmniJawsServiceInstalled(mContext)) return false;
             mOmniJaws = client;
             mContext.getContentResolver().registerContentObserver(
                     OmniJawsClient.SETTINGS_URI, false, mWeatherObserver);
@@ -477,8 +474,7 @@ final class SmartspaceController {
         SmartspaceCard localWeather = mLocal.get(SmartspaceEvent.WEATHER);
         boolean preferOmniJaws = localWeather != null
                 && "omnijaws_weather".equals(localWeather.id)
-                && localWeather.expiresAt > now
-                && "omnijaws".equals(LauncherPrefs.SMARTSPACE_WEATHER_PROVIDER.get(mContext));
+                && localWeather.expiresAt > now && mOmniJaws != null;
         boolean hasRemoteWeather = false;
         boolean hasRemoteWeatherIcon = false;
         boolean hasRemoteFlashlight = false;

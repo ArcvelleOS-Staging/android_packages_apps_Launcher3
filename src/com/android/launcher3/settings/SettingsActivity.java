@@ -473,6 +473,8 @@ public class SettingsActivity extends CollapsingToolbarBaseActivity
                 case IconDatabase.KEY_ICON_PACK:
                     setupIconPackPreference(preference);
                     return true;
+                case "pref_smartspace_weather_provider":
+                    return Utilities.isOmniJawsAvailable(requireContext());
                 case "pref_show_smartspace":
                     preference.setOnPreferenceChangeListener((pref, value) -> {
                         final int request = ++mSmartspaceRequest;
