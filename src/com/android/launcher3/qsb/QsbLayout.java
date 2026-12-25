@@ -61,6 +61,8 @@ import com.android.launcher3.views.ActivityContext;
 public class QsbLayout extends FrameLayout implements Reorderable, HorizontalInsettableView,
         SharedPreferences.OnSharedPreferenceChangeListener, AllAppsStore.OnUpdateListener {
 
+    private static final String LENS_EXPORTED_ACTIVITY =
+            "com.google.android.apps.search.lens.LensExportedActivity";
     private static final String LENS_STANDALONE_PACKAGE = "com.google.ar.lens";
 
     private final MultiTranslateDelegate mTranslateDelegate = new MultiTranslateDelegate(this);
@@ -259,7 +261,11 @@ public class QsbLayout extends FrameLayout implements Reorderable, HorizontalIns
         // Use the exported home screen shortcut. Older Google app builds use a URI handler.
         Intent shortcut = new Intent(Intent.ACTION_VIEW, Uri.parse(Utilities.LENS_URI))
                 .putExtra("LensHomescreenShortcut", true);
+        // Some Google app versions resolve the legacy alias but reject the request
+        // after launch. Prefer the exported shortcut in its own task when available.
         return firstAvailable(context,
+                new Intent(shortcut).setClassName(Utilities.GSA_PACKAGE, LENS_EXPORTED_ACTIVITY)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 new Intent(shortcut).setClassName(Utilities.GSA_PACKAGE, Utilities.LENS_ACTIVITY),
                 shortcut.setPackage(Utilities.GSA_PACKAGE),
                 new Intent(Intent.ACTION_VIEW, Uri.parse("googleapp://lens"))
@@ -300,9 +306,10 @@ public class QsbLayout extends FrameLayout implements Reorderable, HorizontalIns
     private boolean launch(Intent intent) {
         Context context = getContext();
         try {
-            if (Utilities.LENS_URI.equals(intent.getDataString())
+            if ((intent.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK) == 0
+                    && Utilities.LENS_URI.equals(intent.getDataString())
                     && ActivityContext.lookupContextNoThrow(context) instanceof Activity activity) {
-                // Lens requires the caller identity and a result token.
+                // Older Lens integrations require the launcher result token.
                 activity.startActivityForResult(new Intent(intent),
                         LauncherConstants.ActivityCodes.REQUEST_LENS);
             } else {
