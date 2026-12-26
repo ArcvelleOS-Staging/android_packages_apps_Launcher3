@@ -524,7 +524,7 @@ public class Hotseat extends CellLayout implements Insettable {
             refreshBlurAfterTransition();
         } else {
             mHomeReveal = null;
-            hideHotseatBlur();
+            updateBlurState();
             invalidate();
         }
     }
@@ -604,6 +604,12 @@ public class Hotseat extends CellLayout implements Insettable {
                 && isStateHidingHotseat(state);
     }
 
+    // The shade can take window focus while Home remains the top resumed activity.
+    private boolean isTopResumedHome() {
+        return mActivity instanceof Launcher launcher && launcher.isTopResumedActivity()
+                && launcher.isInState(LauncherState.NORMAL);
+    }
+
     private boolean canBlurHotseat() {
         return mShowHotseatBg && mHotseatBlur && mBlurDepth > 0
                 && mCrossWindowBlurEnabled
@@ -611,7 +617,7 @@ public class Hotseat extends CellLayout implements Insettable {
                 && isAttachedToWindow() && isHardwareAccelerated()
                 && getVisibility() == VISIBLE && isShown()
                 && getWindowVisibility() == VISIBLE
-                && (hasWindowFocus() || mHomeReveal != null)
+                && (hasWindowFocus() || mHomeReveal != null || isTopResumedHome())
                 && getEffectiveBlurAlpha() > 0f
                 && !isPreparingWorkspaceBlur()
                 && !isLauncherStateHidingBlur();
