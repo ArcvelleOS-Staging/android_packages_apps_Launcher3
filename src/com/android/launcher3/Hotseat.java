@@ -142,8 +142,13 @@ public class Hotseat extends CellLayout implements Insettable {
     private final StateListener<LauncherState> mStateListener = new StateListener<>() {
         @Override
         public void onStateTransitionStart(LauncherState toState) {
-            mHidingBlurForTransition = isStateHidingHotseat(toState);
-            if (mHidingBlurForTransition) {
+            // The drawer slides over a visible dock. Hide its blur only once fully covered.
+            boolean openingDrawer = toState == LauncherState.ALL_APPS
+                    && mActivity instanceof Launcher launcher
+                    && launcher.getStateManager().getCurrentStableState() == LauncherState.NORMAL;
+            boolean hideHotseat = isStateHidingHotseat(toState);
+            mHidingBlurForTransition = hideHotseat && !openingDrawer;
+            if (hideHotseat) {
                 mHomeReveal = null;
             }
             updateBlurState();
@@ -521,6 +526,11 @@ public class Hotseat extends CellLayout implements Insettable {
     public void onWindowFocusChanged(boolean hasWindowFocus) {
         super.onWindowFocusChanged(hasWindowFocus);
         if (hasWindowFocus) {
+            // Resubmit unchanged blur regions when the shade gives focus back to Home.
+            if (mBackgroundBlurDrawable != null && mBackgroundBlurDrawable.isVisible()
+                    && isTopResumedHome() && !isPreparingWorkspaceBlur()) {
+                mBackgroundBlurDrawable.setVisible(false, false);
+            }
             refreshBlurAfterTransition();
         } else {
             mHomeReveal = null;
