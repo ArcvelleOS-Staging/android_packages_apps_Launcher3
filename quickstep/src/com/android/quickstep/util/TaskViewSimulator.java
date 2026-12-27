@@ -317,6 +317,21 @@ public class TaskViewSimulator implements TransformParams.BuilderProxy {
         getFullScreenScale();
     }
 
+    /** Use the same unscaled task bounds and scroll as the window at the end of a side launch. */
+    public void setCarouselLaunchPivot() {
+        if (mDp == null || mFullTaskSize.isEmpty()) {
+            return;
+        }
+        // The thumbnail can have its scale reset independently of the live surface.
+        // At fullscreen the scroll scale is always 1, but the page offset still applies.
+        Rect bounds = new Rect(mFullTaskSize);
+        mOrientationState.getOrientationHandler().setPrimary(
+                bounds, Rect::offset, Math.round(recentsViewScroll.value));
+        PointF pivot = new PointF();
+        mOrientationState.getFullScreenScaleAndPivot(bounds, mDp, pivot);
+        setPivotOverride(pivot);
+    }
+
     /**
      * Adds animation for all the components corresponding to transition from an app to carousel.
      */

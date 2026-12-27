@@ -134,6 +134,17 @@ public class TaskViewSimulatorTest {
                 .verifyNoTransforms();
     }
 
+    @Test
+    public void sideCardsReachFullscreenFromEitherDirection() {
+        for (int scroll : new int[] {-760, 760}) {
+            new TaskMatrixVerifier()
+                    .withLauncherSize(1080, 2400)
+                    .withDensityDpi(440)
+                    .withInsets(new Rect(0, 84, 0, 64))
+                    .verifyNoTransforms(scroll);
+        }
+    }
+
     private class TaskMatrixVerifier extends TransformParams {
 
         private Point mDisplaySize = new Point();
@@ -174,6 +185,10 @@ public class TaskViewSimulatorTest {
         }
 
         void verifyNoTransforms() {
+            verifyNoTransforms(0);
+        }
+
+        void verifyNoTransforms(int scroll) {
             int rotation = mDisplaySize.x > mDisplaySize.y
                     ? Surface.ROTATION_90 : Surface.ROTATION_0;
             CachedDisplayInfo cdi = new CachedDisplayInfo(mDisplaySize, rotation);
@@ -227,9 +242,19 @@ public class TaskViewSimulatorTest {
             }
             tvs.setPreviewBounds(mAppBounds, mAppInsets);
 
+            if (scroll != 0) {
+                tvs.setScroll(scroll);
+                tvs.scrollScale.value = 0.9f;
+                tvs.setCarouselLaunchPivot();
+            }
             tvs.fullScreenProgress.value = 1;
             tvs.recentsViewScale.value = tvs.getFullScreenScale();
             tvs.apply(this);
+            if (scroll != 0) {
+                RectF bounds = new RectF(mAppBounds);
+                tvs.getCurrentMatrix().mapRect(bounds);
+                Assert.assertThat(bounds, new AlmostSame(mAppBounds));
+            }
         }
 
         @Override

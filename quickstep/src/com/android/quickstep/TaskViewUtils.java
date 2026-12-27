@@ -57,6 +57,7 @@ import android.view.RemoteAnimationTarget;
 import android.view.Surface;
 import android.view.SurfaceControl;
 import android.view.View;
+import android.view.ViewTreeObserver.OnScrollChangedListener;
 import android.window.TransitionInfo;
 import android.window.WindowAnimationState;
 
@@ -285,29 +286,27 @@ public final class TaskViewUtils {
                     AnimatedFloat.VALUE, tvsLocal.getFullScreenScale(),
                     TOUCH_RESPONSE);
 
-            taskView.getThumbnailBounds(TEMP_THUMBNAIL_BOUNDS, /*relativeToDragLayer=*/
-                    true);
-            // The bounds include the scroll scale of side cards, but the simulator
-            // reaches fullscreen from the unscaled rect (scrollScale -> 1 with
-            // fullScreenProgress), so undo it or the pivot lands the window off-center.
-            float startScrollScale = tvsLocal.scrollScale.value;
-            if (startScrollScale > 0f && startScrollScale != 1f) {
-                float inv = 1f / startScrollScale;
-                float cx = TEMP_THUMBNAIL_BOUNDS.exactCenterX();
-                float cy = TEMP_THUMBNAIL_BOUNDS.exactCenterY();
-                TEMP_THUMBNAIL_BOUNDS.set(
-                        Math.round(cx - (cx - TEMP_THUMBNAIL_BOUNDS.left) * inv),
-                        Math.round(cy - (cy - TEMP_THUMBNAIL_BOUNDS.top) * inv),
-                        Math.round(cx + (TEMP_THUMBNAIL_BOUNDS.right - cx) * inv),
-                        Math.round(cy + (TEMP_THUMBNAIL_BOUNDS.bottom - cy) * inv));
+            if (tvsLocal.recentsViewScroll.value != 0f
+                    && !dp.getDeviceProperties().isLargeScreen()
+                    && !taskView.containsMultipleTasks()
+                    && !(taskView instanceof DesktopTaskView)) {
+                tvsLocal.setCarouselLaunchPivot();
+                if (remoteTargetHandles == recentsViewHandles) {
+                    // A tap can reach the live tile before the last few pixels of a fling settle.
+                    float launchScroll = tvsLocal.recentsViewScroll.value;
+                    OnScrollChangedListener updatePivot = tvsLocal::setCarouselLaunchPivot;
+                    out.addStartListener(() -> {
+                        if (tvsLocal.recentsViewScroll.value != launchScroll) {
+                            updatePivot.onScrollChanged();
+                        }
+                        recentsView.addOnScrollChangedListener(updatePivot);
+                    });
+                    out.addEndListener(success ->
+                            recentsView.removeOnScrollChangedListener(updatePivot));
+                }
+            } else {
+                setThumbnailLaunchPivot(taskView, tvsLocal, dp);
             }
-            getTaskDimension(container.getDeviceProfile(),
-                    TEMP_TASK_DIMENSION);
-            TEMP_FULLSCREEN_BOUNDS.set(0, 0, (int) TEMP_TASK_DIMENSION.x,
-                    (int) TEMP_TASK_DIMENSION.y);
-            Utilities.getPivotsForScalingRectToRect(TEMP_THUMBNAIL_BOUNDS,
-                    TEMP_FULLSCREEN_BOUNDS, TEMP_PIVOT);
-            tvsLocal.setPivotOverride(new PointF(TEMP_PIVOT));
 
             out.addListener(new AnimatorListenerAdapter() {
                 @Override
@@ -842,6 +841,31 @@ public final class TaskViewUtils {
         }
 
         return new Pair<>(targets, animationStates);
+    }
+
+    private static void setThumbnailLaunchPivot(TaskView taskView, TaskViewSimulator simulator,
+            DeviceProfile dp) {
+        taskView.getThumbnailBounds(TEMP_THUMBNAIL_BOUNDS, /* relativeToDragLayer= */ true);
+        // The bounds include the scroll scale of side cards, but the simulator
+        // reaches fullscreen from the unscaled rect (scrollScale -> 1 with
+        // fullScreenProgress), so undo it or the pivot lands the window off-center.
+        float startScrollScale = simulator.scrollScale.value;
+        if (startScrollScale > 0f && startScrollScale != 1f) {
+            float inv = 1f / startScrollScale;
+            float cx = TEMP_THUMBNAIL_BOUNDS.exactCenterX();
+            float cy = TEMP_THUMBNAIL_BOUNDS.exactCenterY();
+            TEMP_THUMBNAIL_BOUNDS.set(
+                    Math.round(cx - (cx - TEMP_THUMBNAIL_BOUNDS.left) * inv),
+                    Math.round(cy - (cy - TEMP_THUMBNAIL_BOUNDS.top) * inv),
+                    Math.round(cx + (TEMP_THUMBNAIL_BOUNDS.right - cx) * inv),
+                    Math.round(cy + (TEMP_THUMBNAIL_BOUNDS.bottom - cy) * inv));
+        }
+        getTaskDimension(dp, TEMP_TASK_DIMENSION);
+        TEMP_FULLSCREEN_BOUNDS.set(0, 0, (int) TEMP_TASK_DIMENSION.x,
+                (int) TEMP_TASK_DIMENSION.y);
+        Utilities.getPivotsForScalingRectToRect(TEMP_THUMBNAIL_BOUNDS,
+                TEMP_FULLSCREEN_BOUNDS, TEMP_PIVOT);
+        simulator.setPivotOverride(new PointF(TEMP_PIVOT));
     }
 
     private static void initTaskViewSimulatorsForRemoteTargetHandles(
