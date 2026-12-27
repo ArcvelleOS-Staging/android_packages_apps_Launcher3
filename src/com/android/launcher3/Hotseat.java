@@ -528,7 +528,7 @@ public class Hotseat extends CellLayout implements Insettable {
         if (hasWindowFocus) {
             // Resubmit unchanged blur regions when the shade gives focus back to Home.
             if (mBackgroundBlurDrawable != null && mBackgroundBlurDrawable.isVisible()
-                    && isTopResumedHome() && !isPreparingWorkspaceBlur()) {
+                    && isInHomeState() && !isPreparingWorkspaceBlur()) {
                 mBackgroundBlurDrawable.setVisible(false, false);
             }
             refreshBlurAfterTransition();
@@ -614,10 +614,9 @@ public class Hotseat extends CellLayout implements Insettable {
                 && isStateHidingHotseat(state);
     }
 
-    // The shade can take window focus while Home remains the top resumed activity.
-    private boolean isTopResumedHome() {
-        return mActivity instanceof Launcher launcher && launcher.isTopResumedActivity()
-                && launcher.isInState(LauncherState.NORMAL);
+    // Home loses focus and top-resumed status before the opening app covers the dock.
+    private boolean isInHomeState() {
+        return mActivity instanceof Launcher launcher && launcher.isInState(LauncherState.NORMAL);
     }
 
     private boolean canBlurHotseat() {
@@ -627,7 +626,7 @@ public class Hotseat extends CellLayout implements Insettable {
                 && isAttachedToWindow() && isHardwareAccelerated()
                 && getVisibility() == VISIBLE && isShown()
                 && getWindowVisibility() == VISIBLE
-                && (hasWindowFocus() || mHomeReveal != null || isTopResumedHome())
+                && (hasWindowFocus() || mHomeReveal != null || isInHomeState())
                 && getEffectiveBlurAlpha() > 0f
                 && !isPreparingWorkspaceBlur()
                 && !isLauncherStateHidingBlur();

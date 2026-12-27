@@ -960,7 +960,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         RectF tmpRectF = new RectF();
         Point tmpPos = new Point();
 
-        final SurfaceControl scrimLayer = addScrimLayer(surfaceApplier, openingSurfaces);
+        final boolean animateBackground = launcherClosing && !appTargetsAreTranslucent;
+        final SurfaceControl scrimLayer = animateBackground
+                ? addScrimLayer(surfaceApplier, openingSurfaces) : null;
         final float scrimAlpha = getScrimAlpha();
 
         AnimatorSet animatorSet = new AnimatorSet();
@@ -1216,7 +1218,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
         // If app targets are translucent, do not animate the background as it causes a visible
         // flicker when it resets itself at the end of its animation.
-        if (appTargetsAreTranslucent || !launcherClosing) {
+        if (!animateBackground) {
             animatorSet.play(appAnimator);
         } else {
             animatorSet.playTogether(appAnimator, getBackgroundAnimator());
@@ -1265,7 +1267,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         openingSurfaces.addReleaseCheck(surfaceApplier);
 
         AnimatedSurface navBarSurface = openingSurfaces.getNavBarAnimatedSurface();
-        final SurfaceControl scrimLayer = addScrimLayer(surfaceApplier, openingSurfaces);
+        final boolean animateBackground = launcherClosing && !appTargetsAreTranslucent;
+        final SurfaceControl scrimLayer = animateBackground
+                ? addScrimLayer(surfaceApplier, openingSurfaces) : null;
         final float scrimAlpha = getScrimAlpha();
 
         AnimatorSet animatorSet = new AnimatorSet();
@@ -1372,7 +1376,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
 
         // If app targets are translucent, do not animate the background as it causes a visible
         // flicker when it resets itself at the end of its animation.
-        if (appTargetsAreTranslucent || !launcherClosing) {
+        if (!animateBackground) {
             animatorSet.play(appAnimator);
         } else {
             animatorSet.playTogether(appAnimator, getBackgroundAnimator());

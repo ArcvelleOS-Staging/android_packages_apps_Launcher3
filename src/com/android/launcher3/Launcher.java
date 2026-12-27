@@ -2928,11 +2928,6 @@ public class Launcher extends StatefulActivity<LauncherState>
         super.onTopResumedActivityChanged(isTopResumed);
         mLauncherUiState.setIsTopResumedActivity(isTopResumed);
 
-        // Opening an app from the shade can change the top activity without another focus event.
-        if (mHotseat != null && !mHotseat.hasWindowFocus()) {
-            mHotseat.refreshBlur();
-        }
-
         // If Launcher is in a mode where it can show behind desktop windows, dismiss AllApps when
         // another window becomes top-most to keep the background clear. In other cases,
         // AllApps is kept in the back stack so users can return to it via back navigation.
