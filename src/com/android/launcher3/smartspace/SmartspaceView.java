@@ -124,12 +124,14 @@ final class SmartspaceView extends LinearLayout {
             mDisplayed = null;
             mPendingCards = null;
             mResumingWeather = false;
-            mWeatherGeneration++;
             mPager.stopScrolling();
             mDots.skipAnimationsToEnd();
-            mHandler.removeCallbacksAndMessages(null);
+            // Keep bound content through Overview and app launches. Let generation-checked
+            // icon requests finish even when Home is temporarily inactive.
+            mHandler.removeCallbacks(mApplyCards);
+            mHandler.removeCallbacks(mClearResumingWeather);
             mHandler.removeCallbacks(mTickClock);
-            for (EventPage page : mEventPages.values()) page.release();
+            for (EventPage page : mEventPages.values()) page.cancelRemoteLoad();
         }
         mController.setActive(active);
     }
@@ -147,6 +149,9 @@ final class SmartspaceView extends LinearLayout {
     @Override
     protected void onDetachedFromWindow() {
         setActive(false);
+        mHandler.removeCallbacksAndMessages(null);
+        mWeatherGeneration++;
+        for (EventPage page : mEventPages.values()) page.release();
         super.onDetachedFromWindow();
     }
 
@@ -287,11 +292,14 @@ final class SmartspaceView extends LinearLayout {
             }
         }
         mDisplayed = mActive ? displayed : null;
+        if (!mActive) return;
         for (int i = 1; i < mPageKeys.size(); i++) {
             EventPage page = mEventPages.get(mPageKeys.get(i));
-            if (mActive && (Math.abs(i - selected) <= 1
-                    || Math.abs(i - mPager.getNextPage()) <= 1)) page.loadContent();
-            else page.release();
+            if (Math.abs(i - selected) <= 1 || Math.abs(i - mPager.getNextPage()) <= 1) {
+                page.loadContent();
+            } else {
+                page.release();
+            }
         }
         tickClock();
     }
@@ -382,6 +390,13 @@ final class SmartspaceView extends LinearLayout {
             if (card == null || card.remoteViews != value.remoteViews) {
                 cancelRemoteLoad();
                 if (value.remoteViews == null) clearRemote();
+            }
+            // Media sessions reuse the same card ID across track changes.
+            if (card != null && card.icon != value.icon && value.event == SmartspaceEvent.MUSIC
+                    && (!TextUtils.equals(card.title, value.title)
+                            || !TextUtils.equals(card.subtitle, value.subtitle))) {
+                icon.setImageDrawable(null);
+                icon.setVisibility(GONE);
             }
             if (card == null || card.icon != value.icon
                     || card.event != value.event) {
