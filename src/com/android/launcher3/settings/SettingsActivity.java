@@ -158,8 +158,7 @@ public class SettingsActivity extends CollapsingToolbarBaseActivity
             LauncherAppState.getInstance(this).getModel().forceReload("app_suggestions_changed");
         } else if (LauncherPrefs.SHOW_SMARTSPACE.getSharedPrefKey().equals(key)) {
             LauncherAppState.getInstance(this).getModel().forceReload("smartspace_changed");
-        } else if (LauncherPrefs.NOTHING_STYLE_ICONS.getSharedPrefKey().equals(key)
-                || LauncherPrefs.ALLAPPS_THEMED_ICONS.getSharedPrefKey().equals(key)
+        } else if (LauncherPrefs.ALLAPPS_THEMED_ICONS.getSharedPrefKey().equals(key)
                 || LauncherPrefs.COS_APP_ANIMATIONS.getSharedPrefKey().equals(key)
                 || LauncherPrefs.TUNED_APP_ANIMATIONS.getSharedPrefKey().equals(key)
                 || LauncherPrefs.PITCH_BLACK_DRAWER.getSharedPrefKey().equals(key)
