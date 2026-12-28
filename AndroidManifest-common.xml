@@ -54,6 +54,7 @@
     <uses-permission android:name="org.omnirom.omnijaws.READ_WEATHER" />
     <queries>
         <package android:name="org.omnirom.omnijaws" />
+        <package android:name="com.google.android.googlequicksearchbox" />
     </queries>
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />

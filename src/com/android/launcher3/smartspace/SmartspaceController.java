@@ -39,9 +39,9 @@ import android.util.Log;
 import android.widget.Toast;
 
 import com.android.internal.util.lunaris.OmniJawsClient;
+import com.android.internal.util.lunaris.SmartspaceWeather;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
-import com.android.launcher3.Utilities;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -115,6 +115,13 @@ final class SmartspaceController {
         @Override
         public void onReceive(Context context, Intent intent) {
             String action = intent == null ? null : intent.getAction();
+            if (Intent.ACTION_PACKAGE_CHANGED.equals(action) ||
+                    Intent.ACTION_PACKAGE_ADDED.equals(action) ||
+                    Intent.ACTION_PACKAGE_REMOVED.equals(action) ||
+                    Intent.ACTION_USER_UNLOCKED.equals(action)) {
+                startWeatherProvider();
+                return;
+            }
             if (AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED.equals(action)) {
                 updateAlarm();
             } else if (Intent.ACTION_TIME_CHANGED.equals(action)
@@ -166,9 +173,12 @@ final class SmartspaceController {
             filter.addAction(Intent.ACTION_TIME_CHANGED);
             filter.addAction(Intent.ACTION_TIMEZONE_CHANGED);
             filter.addAction(Intent.ACTION_LOCALE_CHANGED);
+            filter.addAction(Intent.ACTION_USER_UNLOCKED);
             filter.addAction(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED);
             mContext.registerReceiver(mReceiver, filter, Context.RECEIVER_EXPORTED);
             mReceiverRegistered = true;
+            mContext.registerReceiver(mReceiver, SmartspaceWeather.packageFilter(),
+                    Context.RECEIVER_EXPORTED);
             LauncherPrefs.getPrefs(mContext)
                     .registerOnSharedPreferenceChangeListener(mPreferenceListener);
 
@@ -258,17 +268,19 @@ final class SmartspaceController {
         stopOmniJawsWeather();
         stopSeraphixWeather();
         mLocal.remove(SmartspaceEvent.WEATHER);
-        publish();
-        if (!mActive || !SmartspaceEvent.WEATHER.isEnabled(mContext)) return;
-        String provider = LauncherPrefs.SMARTSPACE_WEATHER_PROVIDER.get(mContext);
-        // Ignore a restored vanilla choice on GApps. Auto uses the bundled vanilla provider.
-        if ("seraphix".equals(provider) || !startOmniJawsWeather()) {
-            startSeraphixWeather();
+        if (mActive && SmartspaceEvent.WEATHER.isEnabled(mContext)) {
+            String provider = new SmartspaceWeather(mContext).resolve(
+                    LauncherPrefs.SMARTSPACE_WEATHER_PROVIDER.get(mContext));
+            if (SmartspaceWeather.OMNI.equals(provider)) {
+                startOmniJawsWeather();
+            } else if (SmartspaceWeather.GOOGLE.equals(provider)) {
+                startSeraphixWeather();
+            }
         }
+        publish();
     }
 
-    private boolean startOmniJawsWeather() {
-        if (!Utilities.isOmniJawsAvailable(mContext)) return false;
+    private void startOmniJawsWeather() {
         OmniJawsClient client = new OmniJawsClient();
         try {
             mOmniJaws = client;
@@ -277,11 +289,9 @@ final class SmartspaceController {
             mContext.getContentResolver().registerContentObserver(
                     OmniJawsClient.WEATHER_URI, false, mWeatherObserver);
             refreshOmniJawsWeather();
-            return true;
         } catch (RuntimeException e) {
             Log.w(TAG, "OmniJaws weather unavailable", e);
             stopOmniJawsWeather();
-            return false;
         }
     }
 
@@ -308,7 +318,6 @@ final class SmartspaceController {
                         if (enabled && previous.expiresAt > System.currentTimeMillis()) return;
                         mLocal.remove(SmartspaceEvent.WEATHER);
                     }
-                    if (mSeraphix == null) startSeraphixWeather();
                     publish();
                     return;
                 }
@@ -355,8 +364,9 @@ final class SmartspaceController {
             if (mSeraphix == null) {
                 mSeraphix = new SeraphixDataProvider(
                         mContext, SERAPHIX_HOST_ID, LauncherPrefs.SERAPHIX_HOLDER_ID.get(mContext));
-                mSeraphix.setOnDataUpdated(card -> {
-                    if (!mActive || mSeraphix == null) return;
+                SeraphixDataProvider provider = mSeraphix;
+                provider.setOnDataUpdated(card -> {
+                    if (!mActive || mSeraphix != provider) return;
                     String text = card.getText();
                     Bitmap image = card.getImage();
                     int bmpGen = image == null ? 0 : image.getGenerationId();
@@ -472,9 +482,7 @@ final class SmartspaceController {
         List<SmartspaceCard> cards = new ArrayList<>();
         Set<String> ids = new HashSet<>();
         SmartspaceCard localWeather = mLocal.get(SmartspaceEvent.WEATHER);
-        boolean preferOmniJaws = localWeather != null
-                && "omnijaws_weather".equals(localWeather.id)
-                && localWeather.expiresAt > now && mOmniJaws != null;
+        boolean preferOmniJaws = mOmniJaws != null;
         boolean hasRemoteWeather = false;
         boolean hasRemoteWeatherIcon = false;
         boolean hasRemoteFlashlight = false;

@@ -191,10 +191,19 @@
             android:title="@string/smartspace_weather_provider_title"
             android:entries="@array/smartspace_weather_provider_entries"
             android:entryValues="@array/smartspace_weather_provider_values"
-            android:defaultValue="auto"
             android:dependency="pref_show_smartspace"
-            android:persistent="true"
+            android:persistent="false"
             launcher:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="pref_omnijaws_setup"
+            android:title="@string/weather_omni_setup"
+            android:dependency="pref_show_smartspace"
+            launcher:iconSpaceReserved="false">
+            <intent android:action="android.intent.action.MAIN"
+                android:targetPackage="org.omnirom.omnijaws"
+                android:targetClass="org.omnirom.omnijaws.SettingsActivity" />
+        </Preference>
 
         <SwitchPreferenceCompat
             android:key="pref_at_a_glance_black"

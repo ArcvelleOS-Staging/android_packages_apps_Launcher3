@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="smartspace_events_title">At a Glance cards</string>
-    <string name="smartspace_events_summary">Choose which cards appear. Weather uses the Google Weather service, and supported local cards also appear when no system Smartspace service is active.</string>
+    <string name="smartspace_events_summary">Choose which cards appear on your home screen.</string>
     <string name="smartspace_events_disabled_summary">Turn on At a Glance to choose its cards</string>
     <string name="smartspace_weather">Weather</string>
-    <string name="smartspace_weather_provider_title">Weather provider</string>
-    <string name="smartspace_weather_provider_auto">Auto</string>
-    <string name="smartspace_weather_provider_seraphix">Google Smartspace</string>
+    <string name="smartspace_weather_provider_title">Weather source</string>
+    <string name="weather_omni_only">OmniJaws · To use Google, enable the Google app with At a Glance</string>
+    <string name="weather_google_only">Google At a Glance · OmniJaws unavailable</string>
+    <string name="weather_omni_setup">OmniJaws settings</string>
+    <string name="smartspace_weather_provider_seraphix">Google At a Glance</string>
     <string name="smartspace_weather_provider_omnijaws">OmniJaws</string>
     <string name="smartspace_calendar">Calendar</string>
     <string name="smartspace_music">Music</string>

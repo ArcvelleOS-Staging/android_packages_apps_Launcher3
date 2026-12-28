@@ -49,6 +49,7 @@ import androidx.core.view.WindowCompat;
 import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
+import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceFragmentCompat.OnPreferenceStartFragmentCallback;
@@ -67,6 +68,7 @@ import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.customization.IconDatabase;
 import com.android.launcher3.icons.pack.IconPackSettingsActivity;
 import com.android.launcher3.lineage.trust.TrustAppsActivity;
+import com.android.internal.util.lunaris.SmartspaceWeather;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.display.DisplayController;
@@ -473,7 +475,17 @@ public class SettingsActivity extends CollapsingToolbarBaseActivity
                     setupIconPackPreference(preference);
                     return true;
                 case "pref_smartspace_weather_provider":
-                    return Utilities.isOmniJawsAvailable(requireContext());
+                    preference.setOnPreferenceChangeListener((pref, value) -> {
+                        SmartspaceWeather sources = new SmartspaceWeather(requireContext());
+                        if (!sources.resolve((String) value).equals(value)) return false;
+                        LauncherPrefs.get(requireContext()).put(
+                                LauncherPrefs.SMARTSPACE_WEATHER_PROVIDER, (String) value);
+                        pref.setSummary(SmartspaceWeather.OMNI.equals(value)
+                                ? R.string.smartspace_weather_provider_omnijaws
+                                : R.string.smartspace_weather_provider_seraphix);
+                        return true;
+                    });
+                    return true;
                 case "pref_show_smartspace":
                     preference.setOnPreferenceChangeListener((pref, value) -> {
                         final int request = ++mSmartspaceRequest;
@@ -530,6 +542,22 @@ public class SettingsActivity extends CollapsingToolbarBaseActivity
         public void onResume() {
             super.onResume();
             if (mSmartspaceSettings != null) mSmartspaceSettings.start();
+            ListPreference weather = findPreference("pref_smartspace_weather_provider");
+            if (weather != null) {
+                SmartspaceWeather sources = new SmartspaceWeather(requireContext());
+                weather.setVisible(sources.google || sources.omni);
+                weather.setEnabled(sources.google && sources.omni);
+                weather.setValue(sources.resolve(
+                        LauncherPrefs.SMARTSPACE_WEATHER_PROVIDER.get(requireContext())));
+                if (sources.google && sources.omni) {
+                    weather.setSummary(weather.getEntry());
+                } else {
+                    weather.setSummary(sources.google ? R.string.weather_google_only
+                            : R.string.weather_omni_only);
+                }
+                Preference setup = findPreference("pref_omnijaws_setup");
+                if (setup != null) setup.setVisible(sources.omni);
+            }
 
             Preference iconPackPref = findPreference(IconDatabase.KEY_ICON_PACK);
             if (iconPackPref != null) {
