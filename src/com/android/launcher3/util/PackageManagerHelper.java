@@ -134,12 +134,6 @@ public class PackageManagerHelper {
      */
     public static void startDetailsActivityForInfo(Context context, ItemInfo info,
             Rect sourceBounds, Bundle opts) {
-        if (info instanceof ItemInfoWithIcon appInfo
-                && (appInfo.runtimeStatusFlags & FLAG_INSTALL_SESSION_ACTIVE) != 0) {
-            context.startActivity(ApiWrapper.INSTANCE.get(context).getAppMarketActivityIntent(
-                    appInfo.getTargetComponent().getPackageName(), Process.myUserHandle()), opts);
-            return;
-        }
         ComponentName componentName = null;
         if (info instanceof AppInfo) {
             componentName = ((AppInfo) info).componentName;
@@ -150,14 +144,25 @@ public class PackageManagerHelper {
         } else if (info instanceof LauncherAppWidgetInfo) {
             componentName = ((LauncherAppWidgetInfo) info).providerName;
         }
-        if (componentName != null) {
-            try {
+        try {
+            // The local market shortcut must never open the personal copy of a profile app.
+            if (info instanceof ItemInfoWithIcon appInfo
+                    && (appInfo.runtimeStatusFlags & FLAG_INSTALL_SESSION_ACTIVE) != 0
+                    && Process.myUserHandle().equals(info.user)) {
+                Intent market = appInfo.getMarketIntent(context);
+                if (market != null) {
+                    context.startActivity(market, opts);
+                    return;
+                }
+            }
+            if (componentName != null) {
                 context.getSystemService(LauncherApps.class).startAppDetailsActivity(componentName,
                         info.user, sourceBounds, opts);
-            } catch (SecurityException | ActivityNotFoundException e) {
-                Toast.makeText(context, R.string.activity_not_found, Toast.LENGTH_SHORT).show();
-                Log.e(TAG, "Unable to launch settings", e);
             }
+        } catch (SecurityException | ActivityNotFoundException | IllegalArgumentException
+                | IllegalStateException e) {
+            Toast.makeText(context, R.string.activity_not_found, Toast.LENGTH_SHORT).show();
+            Log.e(TAG, "Unable to launch settings", e);
         }
     }
 

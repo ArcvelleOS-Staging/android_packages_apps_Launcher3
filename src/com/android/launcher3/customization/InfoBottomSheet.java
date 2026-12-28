@@ -132,8 +132,7 @@ public class InfoBottomSheet extends CustomizationBottomSheet {
             MetadataExtractor extractor = new MetadataExtractor(context, key);
             CharSequence source = extractor.getSource();
             CharSequence lastUpdate = extractor.getLastUpdate();
-            String version = context.getString(R.string.app_info_version_value,
-                    extractor.getVersionName(), extractor.getVersionCode());
+            String version = extractor.getVersion();
             MAIN_EXECUTOR.execute(() -> {
                 if (!isAttachedToWindow() || !mIsOpen) return;
                 Preference sourcePref = mPreferences.findPreference("pref_app_info_source");
@@ -141,9 +140,11 @@ public class InfoBottomSheet extends CustomizationBottomSheet {
                 mPreferences.findPreference("pref_app_info_last_update").setSummary(lastUpdate);
                 mPreferences.findPreference("pref_app_info_version")
                         .setSummary(key.componentName.getPackageName() + " " + version);
+                sourcePref.setSelectable(extractor.getMarketIntent() != null);
                 if (extractor.getMarketIntent() != null) {
                     sourcePref.setOnPreferenceClickListener(preference -> {
-                        launcher.startActivitySafely(mList, extractor.getMarketIntent(), itemInfo);
+                        // Pass no item so Launcher does not dispatch a pinned shortcut.
+                        launcher.startActivitySafely(mList, extractor.getMarketIntent(), null);
                         return true;
                     });
                 }
