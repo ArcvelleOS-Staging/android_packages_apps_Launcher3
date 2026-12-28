@@ -4675,8 +4675,7 @@ public abstract class RecentsView<
     /**
      * Animate adjacent tasks off screen while scaling up.
      *
-     * If launching one of the adjacent tasks, parallax the center task and other adjacent task
-     * to the right.
+     * Move the remaining tasks away from the one being launched.
      */
     @SuppressLint("Recycle")
     public AnimatorSet createAdjacentPageAnimForTaskLaunch(TaskView taskView) {
@@ -4727,9 +4726,11 @@ public abstract class RecentsView<
                 }
             });
         } else if (!showAsGrid) {
-            // We are launching an adjacent task, so parallax the center and other adjacent task.
-            float displacementX = taskView.getWidth() * (toScale - 1f);
-            float primaryTranslation = mIsRtl ? -displacementX : displacementX;
+            // Page positions already account for RTL and the orientation of the carousel.
+            int direction = Integer.compare(getScrollForPage(centerTaskIndex),
+                    getScrollForPage(taskIndex));
+            float primaryTranslation = direction * getPagedOrientationHandler()
+                    .getPrimarySize(taskView) * (toScale - 1f);
             anim.play(ObjectAnimator.ofFloat(getPageAt(centerTaskIndex),
                     getPagedOrientationHandler().getPrimaryViewTranslate(), primaryTranslation));
             int runningTaskIndex = getRunningTaskIndex();
