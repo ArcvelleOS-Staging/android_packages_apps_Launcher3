@@ -146,15 +146,24 @@ open class RecentsAtomicAnimationFactory<CONTAINER, STATE_TYPE : BaseState<STATE
         config.setInterpolator(ANIM_WORKSPACE_SCALE, DECELERATE)
         config.setInterpolator(ANIM_WORKSPACE_FADE, ACCELERATE)
 
-        if (DisplayController.getNavigationMode(container).hasGestures && overview.hasTaskViews()) {
-            // Overview is going offscreen, so keep it at its current scale and opacity.
-            config.setInterpolator(ANIM_OVERVIEW_SCALE, FINAL_FRAME)
-            config.setInterpolator(ANIM_OVERVIEW_FADE, FINAL_FRAME)
-            config.setInterpolator(
-                ANIM_OVERVIEW_TRANSLATE_X,
+        val navigationMode = DisplayController.getNavigationMode(container)
+        if (navigationMode.hasGestures && overview.hasTaskViews()) {
+            // A carousel card can still be centered while the workspace fades in. Fade its
+            // content over the same interval as the exit slide, even if the offset is unchanged.
+            val slide =
                 if (fromState == OVERVIEW_SPLIT_SELECT) EMPHASIZED_DECELERATE
-                else clampToProgress(FAST_OUT_SLOW_IN, 0f, 0.75f),
-            )
+                else clampToProgress(FAST_OUT_SLOW_IN, 0f, 0.75f)
+            val fadeCarousel =
+                fromState == OVERVIEW &&
+                    navigationMode == NavigationMode.NO_BUTTON &&
+                    !isPinnedTaskbar &&
+                    !container.deviceProfile.deviceProperties.isLargeScreen &&
+                    !overview.showAsGrid() &&
+                    !DesktopVisibilityController.INSTANCE.get(container)
+                        .isInDesktopMode(container.displayId)
+            config.setInterpolator(ANIM_OVERVIEW_SCALE, FINAL_FRAME)
+            config.setInterpolator(ANIM_OVERVIEW_FADE, if (fadeCarousel) slide else FINAL_FRAME)
+            config.setInterpolator(ANIM_OVERVIEW_TRANSLATE_X, slide)
             config.setInterpolator(ANIM_OVERVIEW_TRANSLATE_Y, FINAL_FRAME)
 
             // Scroll RecentsView to page 0 as it goes offscreen, if necessary.
