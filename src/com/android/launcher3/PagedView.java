@@ -408,28 +408,33 @@ public abstract class PagedView<T extends View & PageIndicator> extends ViewGrou
      * @return The closest page to the provided page that is within mMinScrollX and mMaxScrollX.
      */
     private int ensureWithinScrollBounds(int page) {
-        int dir = !mIsRtl ? 1 : - 1;
-        int currScroll = getScrollForPage(page);
-        int prevScroll;
-        while (currScroll < mMinScroll) {
-            page += dir;
-            prevScroll = currScroll;
-            currScroll = getScrollForPage(page);
-            if (currScroll <= prevScroll) {
-                Log.e(TAG, "validateNewPage: failed to find a page > mMinScrollX");
-                break;
-            }
+        final int count = getPageCount();
+        if (count == 0) return 0;
+        page = Utilities.boundToRange(page, 0, count - 1);
+        // Task binding can change the children before the next layout computes their offsets.
+        // getScrollForPage returns a synthetic zero in that interval.
+        if (!isPageScrollsInitialized() || mMinScroll > mMaxScroll) return page;
+
+        final int scroll = getScrollForPage(page);
+        if (scroll >= mMinScroll && scroll <= mMaxScroll) return page;
+
+        // Grid rows and paired panels can have equal offsets. Search by distance in pages,
+        // preferring the usual scroll direction on ties. Stop at the last actual child.
+        final int direction = (scroll < mMinScroll) != mIsRtl ? 1 : -1;
+        for (int distance = 1; distance < count; distance++) {
+            int candidate = page + direction * distance;
+            if (isPageInBounds(candidate, count)) return candidate;
+            candidate = page - direction * distance;
+            if (isPageInBounds(candidate, count)) return candidate;
         }
-        while (currScroll > mMaxScroll) {
-            page -= dir;
-            prevScroll = currScroll;
-            currScroll = getScrollForPage(page);
-            if (currScroll >= prevScroll) {
-                Log.e(TAG, "validateNewPage: failed to find a page < mMaxScrollX");
-                break;
-            }
-        }
+        // A running layout transition can defer both bounds. Preserve the requested page.
         return page;
+    }
+
+    private boolean isPageInBounds(int index, int count) {
+        if (index < 0 || index >= count) return false;
+        final int scroll = getScrollForPage(index);
+        return scroll >= mMinScroll && scroll <= mMaxScroll;
     }
 
     public void setCurrentPage(int currentPage) {
