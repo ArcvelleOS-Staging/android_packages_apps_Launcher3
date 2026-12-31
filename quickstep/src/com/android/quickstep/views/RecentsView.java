@@ -5834,36 +5834,37 @@ public abstract class RecentsView<
                 child.setScaleX(newScale);
                 child.setScaleY(newScale);
             }
-            if (!(child instanceof TaskView && mRemoteTargetHandles != null)) continue;
-            TaskView tv = (TaskView) child;
+            if (!(child instanceof TaskView tv) || mRemoteTargetHandles == null) continue;
             for (RemoteTargetHandle rth : mRemoteTargetHandles) {
-                TransformParams params = rth.getTransformParams();
-                RemoteAnimationTargets targets = params.getTargetSet();
-                for (int id : tv.getTaskIds()) {
-                    if (targets != null && targets.findTask(id) != null) {
-                        rth.getTaskViewSimulator().scrollScale.value =
-                                tv.getOverviewScrollScale();
-                    }
+                if (hasRemoteTarget(tv, rth.getTransformParams().getTargetSet())) {
+                    rth.getTaskViewSimulator().scrollScale.value = tv.getOverviewScrollScale();
                 }
             }
         }
     }
 
+    // Most cards have no live target. Avoid findTask(), which logs an error on every miss,
+    // and avoid copying the card's task IDs for each animation frame.
+    private static boolean hasRemoteTarget(TaskView taskView,
+            @Nullable RemoteAnimationTargets targets) {
+        if (targets == null) return false;
+        for (RemoteAnimationTarget target : targets.apps) {
+            if (taskView.containsTaskId(target.taskId)) return true;
+        }
+        return false;
+    }
+
     public float getScrollScale(RemoteTargetHandle rth) {
-        if (mPageScrolls == null) {
+        if (mPageScrolls == null || showAsGrid()) {
             return 1f;
         }
+        RemoteAnimationTargets targets = rth.getTransformParams().getTargetSet();
+        if (targets == null || targets.apps.length == 0) return 1f;
         int childCount = Math.min(mPageScrolls.length, getChildCount());
         for (int i = 0; i < childCount; i++) {
             View child = getChildAt(i);
-            if (!(child instanceof TaskView && !showAsGrid())) continue;
-            TaskView tv = (TaskView) child;
-            TransformParams params = rth.getTransformParams();
-            RemoteAnimationTargets targets = params.getTargetSet();
-            for (int id : tv.getTaskIds()) {
-                if (targets != null && targets.findTask(id) != null) {
-                    return tv.getOverviewScrollScale();
-                }
+            if (child instanceof TaskView tv && hasRemoteTarget(tv, targets)) {
+                return tv.getOverviewScrollScale();
             }
         }
         return 1f;
